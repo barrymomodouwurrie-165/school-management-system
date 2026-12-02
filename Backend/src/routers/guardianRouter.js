@@ -10,6 +10,8 @@ import Exam from "../models/exam.js";
 import FeedbackSubmission from "../models/feedbackSubmission.js";
 import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
 import { isAuthentic } from "../models/tokens.js";
+import { logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
 const guardianRouter = express.Router();
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
@@ -327,6 +329,10 @@ guardianRouter.post("/change-password", async (req, res) => {
     guardian.password = newPassword;
     guardian.mustChangePassword = false;
     await guardian.save();
+    logActivity(req, ACTIVITY_ACTIONS.CHANGE_PASSWORD, {
+      targetType: "guardian",
+      targetId: guardian._id,
+    });
     return res.status(200).json({ message: "Password updated successfully." });
   } catch (error) {
     if (error.name === "ValidationError") {

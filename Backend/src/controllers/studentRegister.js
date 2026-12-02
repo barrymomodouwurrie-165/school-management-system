@@ -1,4 +1,6 @@
 import { isAuthentic } from "../models/tokens.js";
+import { logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 import StudentUser from "../models/studentUser.js";
 import StudentUsernameCounter from "../models/studentUsernameCounter.js";
 import { provisionGuardianAccess } from "../services/guardianAccounts.js";
@@ -166,6 +168,15 @@ const studentRegister = async (req, res) => {
       await StudentUser.deleteOne({ _id: student._id });
       throw error;
     }
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_STUDENT, {
+      targetType: "student",
+      targetId: student._id,
+      studentId: student.student_id,
+      name: `${student.first_name} ${student.last_name}`,
+      class: student.class,
+      section: student.section,
+      guardianUsername: guardianAccess?.username,
+    });
 
     return res.status(201).json({
       message: "Student registered successfully.",

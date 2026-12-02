@@ -28,6 +28,8 @@ import {
 import staffRegister from "../controllers/staffRegister.js";
 import studentRegister from "../controllers/studentRegister.js";
 import { provisionGuardianAccess } from "../services/guardianAccounts.js";
+import { getChangedFields, logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
 const userRouter = express.Router();
 const REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
@@ -95,6 +97,109 @@ const EDITABLE_STAFF_FIELDS = [
   "username",
   "staff_position",
 ];
+
+const STUDENT_RECORD_FIELDS = [
+  "first_name",
+  "last_name",
+  "date_of_birth",
+  "nationality",
+  "phone_number",
+  "ethnicity",
+  "religion",
+  "previous_school",
+  "gender",
+  "section",
+  "class",
+  "leadership_position",
+  "enrollment_date",
+  "guardian_name",
+  "guardian_phone",
+  "guardian_email",
+  "guardian_address",
+  "status",
+];
+
+const getStaffLogTarget = (staff) => ({
+  targetType: "staff",
+  targetId: staff._id,
+  staffId: staff.staff_id,
+  name: `${staff.first_name} ${staff.last_name}`,
+});
+
+const logRoleChange = (req, target, field, change) => {
+  if (!change) return;
+  logActivity(req, ACTIVITY_ACTIONS.CHANGE_ROLE, {
+    ...target,
+    field,
+    from: change.from,
+    to: change.to,
+  });
+};
+
+const logStaffChanges = (req, previousStaff, staff) => {
+  const target = getStaffLogTarget(staff);
+  const changes = getChangedFields(
+    previousStaff,
+    staff,
+    EDITABLE_STAFF_FIELDS.filter((field) => field !== "staff_position"),
+  );
+  if (Object.keys(changes).length) {
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_STAFF, { ...target, changes });
+  }
+  logRoleChange(
+    req,
+    target,
+    "staff_position",
+    getChangedFields(previousStaff, staff, ["staff_position"]).staff_position,
+  );
+};
+
+const logStaffAssignmentChanges = (req, previousAssignments, staff) => {
+  const target = getStaffLogTarget(staff);
+  const changes = getChangedFields(previousAssignments, staff.toObject(), [
+    "assigned_classes",
+    "assigned_subjects",
+    "class_subject_assignments",
+    "assigned_block",
+  ]);
+  if (Object.keys(changes).length) {
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_STAFF_ASSIGNMENTS, {
+      ...target,
+      changes,
+    });
+  }
+  logRoleChange(
+    req,
+    target,
+    "staff_position",
+    getChangedFields(previousAssignments, staff, ["staff_position"])
+      .staff_position,
+  );
+};
+
+const logStudentChanges = (req, previousStudent, student) => {
+  const target = {
+    targetType: "student",
+    targetId: student._id,
+    studentId: student.student_id,
+    name: `${student.first_name} ${student.last_name}`,
+  };
+  const changes = getChangedFields(
+    previousStudent,
+    student,
+    STUDENT_RECORD_FIELDS.filter((field) => field !== "leadership_position"),
+  );
+  if (Object.keys(changes).length) {
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_STUDENT, { ...target, changes });
+  }
+  logRoleChange(
+    req,
+    target,
+    "leadership_position",
+    getChangedFields(previousStudent, student, ["leadership_position"])
+      .leadership_position,
+  );
+};
 
 const isAdminRequest = (req, res) => {
   let claims;
@@ -225,11 +330,29 @@ userRouter.put("/admin/profile", async (req, res) => {
       return res.status(404).json({ message: "Admin account was not found." });
     }
 
+    const previousProfile = {
+      fullName: admin.fullName,
+      username: admin.username,
+      profilePicture: admin.profilePicture,
+    };
     admin.fullName = fullName;
     admin.username = username;
     if (password) admin.password = password;
     if (profilePicture !== undefined) admin.profilePicture = profilePicture;
     await admin.save();
+    const profileChanges = getChangedFields(previousProfile, admin, [
+      "fullName",
+      "username",
+    ]);
+    const pictureChanged =
+      (previousProfile.profilePicture || "") !== (admin.profilePicture || "");
+    if (Object.keys(profileChanges).length || pictureChanged || password) {
+      logActivity(req, ACTIVITY_ACTIONS.UPDATE_ADMIN_PROFILE, {
+        changes: profileChanges,
+        profilePictureChanged: pictureChanged,
+        credentialsChanged: Boolean(password),
+      });
+    }
 
     return res.status(200).json({
       message: "Admin profile updated successfully.",
@@ -727,6 +850,10 @@ userRouter.post("/student/change-password", async (req, res) => {
     student.password = newPassword;
     student.mustChangePassword = false;
     await student.save();
+    logActivity(req, ACTIVITY_ACTIONS.CHANGE_PASSWORD, {
+      targetType: "student",
+      targetId: student._id,
+    });
     return res.status(200).json({ message: "Password updated successfully." });
   } catch (error) {
     if (error.name === "ValidationError") {
@@ -920,6 +1047,12 @@ userRouter.put("/staff/:staffId/password", async (req, res) => {
     staff.password = newPassword;
     staff.refreshTokenHash = null;
     await staff.save();
+    logActivity(req, ACTIVITY_ACTIONS.RESET_PASSWORD, {
+      targetType: "staff",
+      targetId: staff._id,
+      staffId: staff.staff_id,
+      name: `${staff.first_name} ${staff.last_name}`,
+    });
 
     return res.status(200).json({
       message: `Password renewed for staff ID ${staff.staff_id}.`,
@@ -967,6 +1100,9 @@ userRouter.put("/staff/:id", async (req, res) => {
   updates.username = updates.username.toLowerCase();
 
   try {
+    const previousStaff = await StaffUser.findById(req.params.id)
+      .select(EDITABLE_STAFF_FIELDS.join(" "))
+      .lean();
     const staff = await StaffUser.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
@@ -980,6 +1116,7 @@ userRouter.put("/staff/:id", async (req, res) => {
     if (!staff) {
       return res.status(404).json({ message: "Staff member was not found." });
     }
+    logStaffChanges(req, previousStaff, staff);
 
     return res.status(200).json({
       message: "Staff details updated successfully.",
@@ -1050,6 +1187,12 @@ userRouter.put("/students/:studentId/password", async (req, res) => {
     student.mustChangePassword = true;
     student.refreshTokenHash = null;
     await student.save();
+    logActivity(req, ACTIVITY_ACTIONS.RESET_PASSWORD, {
+      targetType: "student",
+      targetId: student._id,
+      studentId: student.student_id,
+      name: `${student.first_name} ${student.last_name}`,
+    });
 
     return res.status(200).json({
       message: `Password renewed for student ID ${student.student_id}.`,
@@ -1139,6 +1282,9 @@ userRouter.put("/students/:id", async (req, res) => {
   }
 
   try {
+    const previousStudent = await StudentUser.findById(req.params.id)
+      .select(STUDENT_RECORD_FIELDS.join(" "))
+      .lean();
     const student = await StudentUser.findByIdAndUpdate(
       req.params.id,
       { $set: updates, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
@@ -1152,6 +1298,7 @@ userRouter.put("/students/:id", async (req, res) => {
     if (!student) {
       return res.status(404).json({ message: "Student was not found." });
     }
+    logStudentChanges(req, previousStudent, student);
 
     return res.status(200).json({
       message: "Student details updated successfully.",
@@ -1424,6 +1571,18 @@ userRouter.put("/staff/:staffId/assignments", async (req, res) => {
       },
       { $unset: { class_teacher: "" } },
     );
+    const previousAssignments = {
+      assigned_classes: [...(staff.assigned_classes ?? [])],
+      assigned_subjects: [...(staff.assigned_subjects ?? [])],
+      class_subject_assignments: (staff.class_subject_assignments ?? []).map(
+        (assignment) => ({
+          className: assignment.className,
+          subjects: [...assignment.subjects],
+        }),
+      ),
+      staff_position: staff.staff_position,
+      assigned_block: staff.assigned_block,
+    };
     staff.assigned_classes = normalizedClasses;
     staff.assigned_subjects = normalizedSubjects;
     staff.class_subject_assignments = normalizedClassSubjectAssignments;
@@ -1434,6 +1593,7 @@ userRouter.put("/staff/:staffId/assignments", async (req, res) => {
       staff.assigned_block = undefined;
     }
     await staff.save();
+    logStaffAssignmentChanges(req, previousAssignments, staff);
 
     return res.status(200).json({
       message: "Staff assignments updated successfully.",
@@ -1469,6 +1629,11 @@ userRouter.post("/students/:studentId/guardian-access", async (req, res) => {
 
   try {
     const guardianAccess = await provisionGuardianAccess(req.params.studentId);
+    logActivity(req, ACTIVITY_ACTIONS.GRANT_GUARDIAN_ACCESS, {
+      targetType: "student",
+      targetId: req.params.studentId,
+      guardianUsername: guardianAccess?.username,
+    });
     return res.status(200).json({ guardianAccess });
   } catch (error) {
     if (error.statusCode === 404) {
@@ -1548,6 +1713,17 @@ userRouter.post("/login", async (req, res) => {
     const user = await userModel.findOne(userQuery).select("+password");
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
+      logActivity(
+        req,
+        ACTIVITY_ACTIONS.LOGIN_FAILED,
+        {
+          attemptedIdentifier: normalizedIdentifier,
+          attemptedRole: normalizedRole,
+          reason: user ? "incorrect_password" : "unknown_account",
+          ...(user ? { accountId: user._id } : {}),
+        },
+        { user: null },
+      );
       return res
         .status(401)
         .json({ message: "Invalid username/email or password." });
@@ -1559,6 +1735,12 @@ userRouter.post("/login", async (req, res) => {
       ...getRefreshTokenCookieOptions(),
       maxAge: REFRESH_TOKEN_TTL_MS,
     });
+    logActivity(
+      req,
+      ACTIVITY_ACTIONS.LOGIN,
+      { identifier: normalizedIdentifier },
+      { user: { id: user._id, role: user.role, username: user.username } },
+    );
 
     return res.status(200).json({
       message: "Login successful.",
@@ -1662,6 +1844,14 @@ userRouter.post("/logout", async (req, res) => {
     ) {
       user.refreshTokenHash = null;
       await user.save();
+    }
+    if (user) {
+      logActivity(
+        req,
+        ACTIVITY_ACTIONS.LOGOUT,
+        {},
+        { user: { id: user._id, role: user.role, username: user.username } },
+      );
     }
 
     return res.status(200).json({

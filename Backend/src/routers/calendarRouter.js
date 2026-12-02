@@ -2,6 +2,8 @@ import express from "express";
 import mongoose from "mongoose";
 import { isAuthentic } from "../models/tokens.js";
 import SchoolCalendarEvent from "../models/schoolCalendarEvent.js";
+import { getChangedFields, logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
 const calendarRouter = express.Router();
 const EVENT_TYPES = ["term-date", "school-event"];
@@ -106,6 +108,13 @@ calendarRouter.post("/events", async (req, res) => {
       ...eventInput.value,
       createdBy: claims.id,
     });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_CALENDAR_EVENT, {
+      eventId: event._id,
+      title: event.title,
+      type: event.type,
+      startDate: event.startDate,
+      endDate: event.endDate,
+    });
     return res.status(201).json({
       message: "Calendar event published successfully.",
       event,
@@ -137,8 +146,20 @@ calendarRouter.put("/events/:eventId", async (req, res) => {
     if (!event) {
       return res.status(404).json({ message: "Calendar event was not found." });
     }
+    const previousEvent = event.toObject();
     Object.assign(event, eventInput.value);
     await event.save();
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_CALENDAR_EVENT, {
+      eventId: event._id,
+      title: event.title,
+      changes: getChangedFields(previousEvent, event.toObject(), [
+        "title",
+        "description",
+        "type",
+        "startDate",
+        "endDate",
+      ]),
+    });
     return res.status(200).json({
       message: "Calendar event updated successfully.",
       event,
@@ -167,6 +188,11 @@ calendarRouter.delete("/events/:eventId", async (req, res) => {
     if (!event) {
       return res.status(404).json({ message: "Calendar event was not found." });
     }
+    logActivity(req, ACTIVITY_ACTIONS.DELETE_CALENDAR_EVENT, {
+      eventId: event._id,
+      title: event.title,
+      type: event.type,
+    });
     return res.status(200).json({ message: "Calendar event deleted." });
   } catch (error) {
     console.error("Calendar event deletion failed:", error.message);

@@ -503,3 +503,38 @@ export const publishAllAdminResults = async (termSelection) => {
     );
   }
 };
+
+export const getActivityLogs = async (filters = {}) => {
+  const params = Object.fromEntries(
+    Object.entries(filters).filter(
+      ([, value]) => value !== undefined && value !== null && value !== "",
+    ),
+  );
+  try {
+    const response = await axios.get(`${API_URL}/admin/activity-logs`, {
+      ...getAdminConfig(),
+      params,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to retrieve activity logs."),
+      { cause: error },
+    );
+  }
+};
+
+export const getActivityLogActions = async () => {
+  try {
+    const response = await axios.get(
+      `${API_URL}/admin/activity-logs/actions`,
+      getAdminConfig(),
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to retrieve activity log actions."),
+      { cause: error },
+    );
+  }
+};

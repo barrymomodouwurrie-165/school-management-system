@@ -5,6 +5,8 @@ import ClassRoom from "../models/classRoom.js";
 import StudentUser from "../models/studentUser.js";
 import { isAuthentic } from "../models/tokens.js";
 import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
+import { logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
 const attendanceRouter = express.Router();
 
@@ -136,6 +138,16 @@ const buildAttendanceEntries = (students, entries, call) => {
         : false,
   }));
 };
+
+const getAttendanceLogDetails = (session, call) => ({
+  sessionId: session._id,
+  classId: session.classroom,
+  className: session.className,
+  date: session.date.toISOString().slice(0, 10),
+  academicYear: session.academicYear,
+  term: session.term,
+  call,
+});
 
 const getPercentage = (count, total) =>
   total === 0 ? 0 : Math.round((count / total) * 1000) / 10;
@@ -518,6 +530,20 @@ attendanceRouter.post("/classes/:classId/sessions", async (req, res) => {
         entries: callEntries,
         firstCallSavedAt: new Date(),
       });
+      const presentCount = callEntries.filter((entry) => entry.firstCall).length;
+      logActivity(req, ACTIVITY_ACTIONS.UPDATE_ATTENDANCE, {
+        ...getAttendanceLogDetails(session, "first"),
+        presentCount,
+        absentCount: callEntries.length - presentCount,
+        changes: callEntries.map((entry) => ({
+          studentId: String(entry.student),
+          studentNumber: entry.studentId,
+          studentName: entry.studentName,
+          field: "firstCall",
+          from: null,
+          to: entry.firstCall,
+        })),
+      });
       return res.status(201).json(session);
     }
 
@@ -542,11 +568,30 @@ attendanceRouter.post("/classes/:classId/sessions", async (req, res) => {
       });
     }
 
+    const secondCallChanges = [];
     for (const entry of callEntries) {
-      existingByStudent.get(String(entry.student)).secondCall = entry.secondCall;
+      const existingEntry = existingByStudent.get(String(entry.student));
+      if (existingEntry.secondCall !== entry.secondCall) {
+        secondCallChanges.push({
+          studentId: String(entry.student),
+          studentNumber: entry.studentId,
+          studentName: entry.studentName,
+          field: "secondCall",
+          from: existingEntry.secondCall,
+          to: entry.secondCall,
+        });
+      }
+      existingEntry.secondCall = entry.secondCall;
     }
     existingSession.secondCallSavedAt = new Date();
     await existingSession.save();
+    const presentCount = callEntries.filter((entry) => entry.secondCall).length;
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_ATTENDANCE, {
+      ...getAttendanceLogDetails(existingSession, "second"),
+      presentCount,
+      absentCount: callEntries.length - presentCount,
+      changes: secondCallChanges,
+    });
 
     return res.status(200).json(existingSession);
   } catch (error) {

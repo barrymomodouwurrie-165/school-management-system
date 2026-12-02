@@ -15,6 +15,8 @@ import Subject from "../models/subject.js";
 import { isSubjectAvailableForClass } from "../data/subjectCatalog.js";
 import { isAuthentic } from "../models/tokens.js";
 import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
+import { logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
 const academicsRouter = express.Router();
 
@@ -818,6 +820,12 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
       update.deadlineAt = parsedDeadline;
     }
     if (isOpen) update.deadlineAnnouncementSentAt = null;
+    const previousWindow = await ResultEntryWindow.findOne({
+      academicYear,
+      evaluationPeriod,
+    })
+      .select("isOpen deadlineAt")
+      .lean();
     const window = await ResultEntryWindow.findOneAndUpdate(
       { academicYear, evaluationPeriod },
       { $set: update },
@@ -825,6 +833,15 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
     )
       .select("isOpen deadlineAt")
       .lean();
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_RESULT_ENTRY_WINDOW, {
+      academicYear,
+      term: evaluationPeriod,
+      from: {
+        isOpen: Boolean(previousWindow?.isOpen),
+        deadlineAt: previousWindow?.deadlineAt ?? null,
+      },
+      to: { isOpen: window.isOpen, deadlineAt: window.deadlineAt ?? null },
+    });
     try {
       await publishResultEntryAnnouncement({
         academicYear,
@@ -957,6 +974,15 @@ academicsRouter.post("/results/admin/publish", async (req, res) => {
       },
     });
 
+    logActivity(req, ACTIVITY_ACTIONS.PUBLISH_RESULTS, {
+      scope: "subject",
+      academicYear,
+      term: evaluationPeriod,
+      className: className.trim(),
+      subject: subject.trim(),
+      publishedCount: pendingCount,
+    });
+
     return res.status(200).json({
       message: `${subject.trim()} results published for ${pendingCount} student${pendingCount === 1 ? "" : "s"}.`,
       publishedCount: pendingCount,
@@ -1005,6 +1031,13 @@ academicsRouter.post("/results/admin/publish-all", async (req, res) => {
         publishedAt: new Date(),
         publishedBy: claims.id,
       },
+    });
+
+    logActivity(req, ACTIVITY_ACTIONS.PUBLISH_RESULTS, {
+      scope: "all",
+      academicYear,
+      term: evaluationPeriod,
+      publishedCount: pendingCount,
     });
 
     return res.status(200).json({
@@ -1488,6 +1521,18 @@ academicsRouter.post("/teacher/results", async (req, res) => {
     const studentById = new Map(
       students.map((student) => [String(student._id), student]),
     );
+    const previousResults = await StudentResult.find({
+      student: { $in: studentIds },
+      className,
+      subject,
+      academicYear,
+      evaluationPeriod,
+    })
+      .select("student testScore examScore total grade")
+      .lean();
+    const previousByStudent = new Map(
+      previousResults.map((result) => [String(result.student), result]),
+    );
     const operations = validEntries.map((entry) => {
       const student = studentById.get(entry.studentId);
       const total = Number((entry.testScore + entry.examScore).toFixed(2));
@@ -1520,6 +1565,51 @@ academicsRouter.post("/teacher/results", async (req, res) => {
     });
 
     await StudentResult.bulkWrite(operations);
+
+    const gradeChanges = validEntries
+      .map((entry) => {
+        const student = studentById.get(entry.studentId);
+        const previous = previousByStudent.get(entry.studentId);
+        const total = Number((entry.testScore + entry.examScore).toFixed(2));
+        if (
+          previous &&
+          previous.testScore === entry.testScore &&
+          previous.examScore === entry.examScore
+        ) {
+          return null;
+        }
+        return {
+          studentId: String(student._id),
+          studentNumber: student.student_id,
+          studentName: `${student.first_name} ${student.last_name}`,
+          oldScore: previous
+            ? {
+                testScore: previous.testScore,
+                examScore: previous.examScore,
+                total: previous.total,
+                grade: previous.grade,
+              }
+            : null,
+          newScore: {
+            testScore: entry.testScore,
+            examScore: entry.examScore,
+            total,
+            grade: getResultGrade(total),
+          },
+        };
+      })
+      .filter(Boolean);
+    if (gradeChanges.length) {
+      logActivity(req, ACTIVITY_ACTIONS.UPDATE_GRADE, {
+        className,
+        subject,
+        academicYear,
+        term: evaluationPeriod,
+        changedCount: gradeChanges.length,
+        changes: gradeChanges,
+      });
+    }
+
     return res.status(200).json({
       message: `Saved results for ${validEntries.length} student${validEntries.length === 1 ? "" : "s"}.`,
       savedCount: validEntries.length,
@@ -2055,6 +2145,17 @@ academicsRouter.post("/teacher/result-remarks", async (req, res) => {
       });
     }
 
+    const previousRemarks = await StudentResultRemark.find({
+      student: { $in: studentIds },
+      className: classroom.name,
+      academicYear,
+      evaluationPeriod,
+    })
+      .select("student remark")
+      .lean();
+    const previousRemarkByStudent = new Map(
+      previousRemarks.map((remark) => [String(remark.student), remark.remark]),
+    );
     const operations = entries.map((entry) => ({
       updateOne: {
         filter: {
@@ -2073,6 +2174,22 @@ academicsRouter.post("/teacher/result-remarks", async (req, res) => {
       },
     }));
     await StudentResultRemark.bulkWrite(operations);
+    const remarkChanges = entries
+      .map((entry) => ({
+        studentId: entry.studentId,
+        from: previousRemarkByStudent.get(entry.studentId) ?? null,
+        to: entry.remark.trim(),
+      }))
+      .filter((change) => (change.from ?? "") !== change.to);
+    if (remarkChanges.length) {
+      logActivity(req, ACTIVITY_ACTIONS.UPDATE_RESULT_REMARKS, {
+        className: classroom.name,
+        academicYear,
+        term: evaluationPeriod,
+        changedCount: remarkChanges.length,
+        changes: remarkChanges,
+      });
+    }
 
     return res.status(200).json({
       message: `Saved remarks for ${entries.length} student${entries.length === 1 ? "" : "s"}.`,
@@ -2209,6 +2326,13 @@ academicsRouter.post("/subjects", async (req, res) => {
           { new: true, runValidators: true },
         )
       : await Subject.create({ name, section, programs });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_SUBJECT, {
+      subjectId: subject._id,
+      name: subject.name,
+      section: subject.section,
+      programs: subject.programs,
+      reactivated: Boolean(existing),
+    });
 
     return res.status(201).json({
       message: "Subject added successfully.",
@@ -2280,6 +2404,12 @@ academicsRouter.delete("/subjects/:id", async (req, res) => {
 
     subject.isActive = false;
     await subject.save();
+    logActivity(req, ACTIVITY_ACTIONS.DELETE_SUBJECT, {
+      subjectId: subject._id,
+      name: subject.name,
+      section: subject.section,
+      affectedStaffCount: operations.length,
+    });
 
     return res.status(200).json({
       message: "Subject deleted and removed from staff assignments.",
@@ -2332,6 +2462,13 @@ academicsRouter.post("/exams", async (req, res) => {
 
   try {
     const exam = await Exam.create({ title, startDate, endDate, section });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_EXAM, {
+      examId: exam._id,
+      title: exam.title,
+      section: exam.section,
+      startDate: exam.startDate,
+      endDate: exam.endDate,
+    });
     return res.status(201).json({
       message: "Exam created successfully.",
       exam: serializeExam(exam.toObject()),
@@ -2392,6 +2529,13 @@ academicsRouter.post("/classes", async (req, res) => {
       section,
       program,
       ...(streamNumber === undefined ? {} : { stream_number: streamNumber }),
+    });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_CLASS, {
+      classId: classroom._id,
+      name: classroom.name,
+      section: classroom.section,
+      grade: classroom.grade,
+      program: classroom.program,
     });
 
     return res.status(201).json({

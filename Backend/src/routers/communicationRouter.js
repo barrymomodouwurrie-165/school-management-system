@@ -5,6 +5,8 @@ import NewsArticle from "../models/newsArticle.js";
 import FeedbackSubmission from "../models/feedbackSubmission.js";
 import StudentReport from "../models/studentReport.js";
 import { isAuthentic } from "../models/tokens.js";
+import { getChangedFields, logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 import AdminUser from "../models/adminUser.js";
 import StudentUser from "../models/studentUser.js";
 import StaffUser from "../models/staffUser.js";
@@ -416,6 +418,11 @@ communicationRouter.post("/announcements", async (req, res) => {
       content: body.content,
       recipients: body.recipients,
     });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_ANNOUNCEMENT, {
+      announcementId: announcement._id,
+      subject: announcement.subject,
+      recipients: announcement.recipients,
+    });
 
     return res.status(201).json(announcement);
   } catch (error) {
@@ -440,10 +447,24 @@ communicationRouter.put("/announcements/:id", async (req, res) => {
       return res.status(404).json({ message: "Announcement was not found." });
     }
 
+    const previousAnnouncement = {
+      subject: announcement.subject,
+      content: announcement.content,
+      recipients: [...(announcement.recipients ?? [])],
+    };
     announcement.subject = body.subject;
     announcement.content = body.content;
     announcement.recipients = body.recipients;
     await announcement.save();
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_ANNOUNCEMENT, {
+      announcementId: announcement._id,
+      subject: announcement.subject,
+      changes: getChangedFields(previousAnnouncement, announcement.toObject(), [
+        "subject",
+        "content",
+        "recipients",
+      ]),
+    });
     return res.status(200).json(announcement);
   } catch (error) {
     if (error.name === "ValidationError" || error.name === "CastError") {
@@ -465,6 +486,10 @@ communicationRouter.delete("/announcements/:id", async (req, res) => {
     if (!announcement) {
       return res.status(404).json({ message: "Announcement was not found." });
     }
+    logActivity(req, ACTIVITY_ACTIONS.DELETE_ANNOUNCEMENT, {
+      announcementId: announcement._id,
+      subject: announcement.subject,
+    });
 
     return res.status(200).json({ message: "Announcement deleted." });
   } catch (error) {
@@ -566,6 +591,11 @@ communicationRouter.post("/news", async (req, res) => {
       publicationDate,
       ...(imageUrl ? { imageUrl } : {}),
     });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_NEWS, {
+      articleId: article._id,
+      headline: article.headline,
+      publicationDate: article.publicationDate,
+    });
 
     return res.status(201).json(article);
   } catch (error) {
@@ -646,11 +676,29 @@ communicationRouter.put("/news/:id", async (req, res) => {
       return res.status(404).json({ message: "News article was not found." });
     }
 
+    const previousArticle = {
+      headline: article.headline,
+      story: article.story,
+      publicationDate: article.publicationDate,
+      imageUrl: article.imageUrl,
+    };
     article.headline = headline;
     article.story = story;
     article.publicationDate = publicationDate;
     if (hasImageUrl) article.imageUrl = imageUrl;
     await article.save();
+    const articleChanges = getChangedFields(previousArticle, article, [
+      "headline",
+      "story",
+      "publicationDate",
+    ]);
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_NEWS, {
+      articleId: article._id,
+      headline: article.headline,
+      changes: articleChanges,
+      imageChanged:
+        (previousArticle.imageUrl || "") !== (article.imageUrl || ""),
+    });
     return res.status(200).json(article);
   } catch (error) {
     if (error.name === "ValidationError" || error.name === "CastError") {
@@ -672,6 +720,10 @@ communicationRouter.delete("/news/:id", async (req, res) => {
     if (!article) {
       return res.status(404).json({ message: "News article was not found." });
     }
+    logActivity(req, ACTIVITY_ACTIONS.DELETE_NEWS, {
+      articleId: article._id,
+      headline: article.headline,
+    });
 
     return res.status(200).json({ message: "News article deleted." });
   } catch (error) {
@@ -790,6 +842,10 @@ communicationRouter.post("/notices", async (req, res) => {
 
   try {
     const notice = await SchoolNotice.create({ title, message, author });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_NOTICE, {
+      noticeId: notice._id,
+      title: notice.title,
+    });
     return res.status(201).json(notice);
   } catch (error) {
     if (error.name === "ValidationError" || error.name === "CastError") {
@@ -826,9 +882,15 @@ communicationRouter.put("/notices/:id", async (req, res) => {
       return res.status(404).json({ message: "School notice was not found." });
     }
 
+    const previousNotice = { title: notice.title, message: notice.message };
     notice.title = title;
     notice.message = message;
     await notice.save();
+    logActivity(req, ACTIVITY_ACTIONS.UPDATE_NOTICE, {
+      noticeId: notice._id,
+      title: notice.title,
+      changes: getChangedFields(previousNotice, notice, ["title", "message"]),
+    });
     return res.status(200).json(notice);
   } catch (error) {
     if (error.name === "ValidationError" || error.name === "CastError") {
@@ -850,6 +912,10 @@ communicationRouter.delete("/notices/:id", async (req, res) => {
     if (!notice) {
       return res.status(404).json({ message: "School notice was not found." });
     }
+    logActivity(req, ACTIVITY_ACTIONS.DELETE_NOTICE, {
+      noticeId: notice._id,
+      title: notice.title,
+    });
 
     return res.status(200).json({ message: "School notice deleted." });
   } catch (error) {

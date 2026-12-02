@@ -1,4 +1,6 @@
 import { isAuthentic } from "../models/tokens.js";
+import { logActivity } from "../services/activityLog.js";
+import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 import StaffUser from "../models/staffUser.js";
 import StaffIdCounter from "../models/staffIdCounter.js";
 import STAFF_STATUSES from "../data/staffStatuses.js";
@@ -115,6 +117,15 @@ const registerStaff = async (req, res) => {
       password,
       staff_position: staffPosition,
       role: "teacher",
+    });
+    logActivity(req, ACTIVITY_ACTIONS.CREATE_STAFF, {
+      targetType: "staff",
+      targetId: staff._id,
+      staffId: staff.staff_id,
+      name: `${staff.first_name} ${staff.last_name}`,
+      username: staff.username,
+      staffPosition: staff.staff_position,
+      department: staff.department,
     });
 
     return res.status(201).json({
