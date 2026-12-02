@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import Navbar from "../components/Navbar";
 import Header from "../components/Header";
 import SchoolNoticeBoard from "../components/SchoolNoticeBoard";
@@ -7,38 +6,10 @@ import Mainboday from "../components/Mainboday";
 import LatestNews from "../components/LatestNews";
 import LandingAdminProfile from "../components/LandingAdminProfile";
 import Footer from "../components/Footer";
+import useScrollReveal from "../hooks/useScrollReveal";
 
 const LandingPage = ({ theme, toggleTheme }) => {
-  const revealRoot = useRef(null);
-
-  useEffect(() => {
-    const root = revealRoot.current;
-    if (!root) return;
-
-    const targets = root.querySelectorAll("[data-scroll-reveal]");
-    const prefersReducedMotion = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-
-    if (typeof IntersectionObserver === "undefined" || prefersReducedMotion) {
-      targets.forEach((target) => target.classList.add("is-visible"));
-      root.classList.add("scroll-reveal-ready");
-      return;
-    }
-
-    root.classList.add("scroll-reveal-ready");
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          entry.target.classList.toggle("is-visible", entry.isIntersecting);
-        });
-      },
-      { threshold: 0, rootMargin: "0px 0px -48px 0px" },
-    );
-
-    targets.forEach((target) => observer.observe(target));
-    return () => observer.disconnect();
-  }, []);
+  const revealRoot = useScrollReveal();
 
   return (
     <div

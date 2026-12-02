@@ -2,22 +2,30 @@ import { Link } from "react-router";
 import { FaArrowRight, FaBookOpen, FaHeart, FaLightbulb } from "react-icons/fa";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import useScrollReveal from "../hooks/useScrollReveal";
 import admissionImage from "../assets/admission.avif";
 import graduationImage from "../assets/graduation.avif";
 import athleticsImage from "../assets/athletic.jpg";
 
-const AboutUsPage = ({ theme, toggleTheme }) => (
-  <div
-    className={
-      theme === "dark"
-        ? "min-h-screen bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_40%),linear-gradient(to_bottom,_#111827,_#0f172a)] text-slate-100"
-        : "min-h-screen bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.07),_transparent_45%),linear-gradient(to_bottom,_#f8fbff,_#ffffff)] text-slate-800"
-    }
-  >
-    <Navbar theme={theme} toggleTheme={toggleTheme} />
+const AboutUsPage = ({ theme, toggleTheme }) => {
+  const revealRoot = useScrollReveal();
 
-    <main className="mx-auto max-w-6xl px-4 pb-12 pt-28 sm:pt-32">
-      <section className="grid items-center gap-8 overflow-hidden rounded-[2rem] border border-primary/10 bg-gradient-to-br from-white via-primary/5 to-white p-6 shadow-[0_20px_60px_rgba(37,99,235,0.10)] md:grid-cols-[1.05fr_0.95fr] md:p-10">
+  return (
+    <div
+      ref={revealRoot}
+      className={
+        theme === "dark"
+          ? "min-h-screen bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_40%),linear-gradient(to_bottom,_#111827,_#0f172a)] text-slate-100"
+          : "min-h-screen bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.07),_transparent_45%),linear-gradient(to_bottom,_#f8fbff,_#ffffff)] text-slate-800"
+      }
+    >
+      <Navbar theme={theme} toggleTheme={toggleTheme} />
+
+      <main className="mx-auto max-w-6xl px-4 pb-12 pt-28 sm:pt-32">
+        <section
+          data-scroll-reveal
+          className="grid items-center gap-8 overflow-hidden rounded-[2rem] border border-primary/10 bg-gradient-to-br from-white via-primary/5 to-white p-6 shadow-[0_20px_60px_rgba(37,99,235,0.10)] md:grid-cols-[1.05fr_0.95fr] md:p-10"
+        >
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-primary">
             About our school
@@ -53,7 +61,7 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
       </section>
 
       <section className="py-14 sm:py-20" aria-labelledby="school-purpose">
-        <div className="mx-auto mb-8 max-w-2xl text-center">
+        <div data-scroll-reveal className="mx-auto mb-8 max-w-2xl text-center">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-primary">
             What guides us
           </p>
@@ -65,7 +73,10 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
           </h2>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
-          <article className="rounded-3xl border border-primary/10 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] sm:p-8">
+          <article
+            data-scroll-reveal
+            className="rounded-3xl border border-primary/10 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] sm:p-8"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <FaLightbulb aria-hidden="true" size={21} />
             </div>
@@ -76,7 +87,10 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
               positively to their communities and the wider world.
             </p>
           </article>
-          <article className="rounded-3xl border border-primary/10 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] sm:p-8">
+          <article
+            data-scroll-reveal
+            className="rounded-3xl border border-primary/10 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] sm:p-8"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
               <FaBookOpen aria-hidden="true" size={21} />
             </div>
@@ -90,7 +104,10 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
         </div>
       </section>
 
-      <section className="grid items-center gap-8 rounded-[2rem] bg-slate-900 p-6 text-white sm:p-10 md:grid-cols-[0.9fr_1.1fr]">
+      <section
+        data-scroll-reveal
+        className="grid items-center gap-8 rounded-[2rem] bg-slate-900 p-6 text-white sm:p-10 md:grid-cols-[0.9fr_1.1fr]"
+      >
         <div className="grid grid-cols-2 gap-3">
           <img
             src={graduationImage}
@@ -119,7 +136,7 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
         </div>
       </section>
 
-      <section className="py-14 text-center sm:py-16">
+      <section data-scroll-reveal className="py-14 text-center sm:py-16">
         <h2 className="text-2xl font-bold text-slate-800 sm:text-3xl">
           Discover what learning here can look like.
         </h2>
@@ -134,7 +151,8 @@ const AboutUsPage = ({ theme, toggleTheme }) => (
     </main>
 
     <Footer />
-  </div>
-);
+    </div>
+  );
+};
 
 export default AboutUsPage;

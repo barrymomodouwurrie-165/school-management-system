@@ -3,6 +3,7 @@ import { FaArrowLeft, FaNewspaper } from "react-icons/fa";
 import { Link, useParams } from "react-router";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
+import useScrollReveal from "../hooks/useScrollReveal";
 import { getPublicNews } from "../utils/communicationApi";
 
 const formatPublicationDate = (value) => {
@@ -17,6 +18,7 @@ const formatPublicationDate = (value) => {
 };
 
 const NewsPage = ({ theme, toggleTheme }) => {
+  const revealRoot = useScrollReveal();
   const { articleId } = useParams();
   const [articles, setArticles] = useState([]);
   const [error, setError] = useState("");
@@ -51,13 +53,14 @@ const NewsPage = ({ theme, toggleTheme }) => {
 
   return (
     <div
+      ref={revealRoot}
       className={`min-h-screen ${
         isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"
       }`}
     >
       <Navbar theme={theme} toggleTheme={toggleTheme} />
       <main className="mx-auto min-h-[65vh] max-w-6xl px-4 pb-12 pt-28 sm:px-6 sm:pt-32">
-        <header className="mb-7">
+        <header data-scroll-reveal className="mb-7">
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-primary">
             School updates
           </p>
@@ -71,13 +74,18 @@ const NewsPage = ({ theme, toggleTheme }) => {
         </header>
 
         {error ? (
-          <p role="alert" className="alert alert-error">
+          <p data-scroll-reveal role="alert" className="alert alert-error">
             {error}
           </p>
         ) : isLoading ? (
-          <p role="status">Loading news...</p>
+          <p data-scroll-reveal role="status">
+            Loading news...
+          </p>
         ) : articleId && !article ? (
-          <section className={`rounded-2xl border p-6 ${cardClass}`}>
+          <section
+            data-scroll-reveal
+            className={`rounded-2xl border p-6 ${cardClass}`}
+          >
             <p>This news article is no longer available.</p>
             <Link to="/news" className="btn btn-primary btn-sm mt-4">
               <FaArrowLeft aria-hidden="true" />
@@ -85,7 +93,10 @@ const NewsPage = ({ theme, toggleTheme }) => {
             </Link>
           </section>
         ) : articleId ? (
-          <article className={`overflow-hidden rounded-3xl border ${cardClass}`}>
+          <article
+            data-scroll-reveal
+            className={`overflow-hidden rounded-3xl border ${cardClass}`}
+          >
             {article.imageUrl ? (
               <img
                 src={article.imageUrl}
@@ -127,6 +138,7 @@ const NewsPage = ({ theme, toggleTheme }) => {
             {articles.map((item) => (
               <article
                 key={item._id}
+                data-scroll-reveal
                 className={`grid overflow-hidden rounded-3xl border md:grid-cols-[minmax(240px,0.8fr)_1.2fr] ${cardClass}`}
               >
                 {item.imageUrl ? (
@@ -167,7 +179,7 @@ const NewsPage = ({ theme, toggleTheme }) => {
             ))}
           </div>
         ) : (
-          <p>No news articles have been published yet.</p>
+          <p data-scroll-reveal>No news articles have been published yet.</p>
         )}
       </main>
       <Footer />
