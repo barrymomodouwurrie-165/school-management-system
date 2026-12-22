@@ -630,3 +630,67 @@ export const getActivityLogActions = async () => {
     );
   }
 };
+
+const enrolmentRequest = async (method, path, body, fallbackMessage) => {
+  try {
+    const config = getAdminConfig();
+    const url = `${API_URL}/enrolment${path}`;
+    const response =
+      method === "get"
+        ? await axios.get(url, config)
+        : await axios.post(url, body ?? {}, config);
+    return response.data;
+  } catch (error) {
+    const wrapped = new Error(getErrorMessage(error, fallbackMessage), {
+      cause: error,
+    });
+    wrapped.code = error.response?.data?.code;
+    throw wrapped;
+  }
+};
+
+export const getStudentClassHistory = (studentId) =>
+  enrolmentRequest(
+    "get",
+    `/students/${encodeURIComponent(studentId)}/history`,
+    null,
+    "Unable to load the class history.",
+  );
+
+export const moveStudentToClass = (studentId, move) =>
+  enrolmentRequest(
+    "post",
+    `/students/${encodeURIComponent(studentId)}/move`,
+    move,
+    "Unable to move the student.",
+  );
+
+export const admitStudentToSenior = (studentId, admission) =>
+  enrolmentRequest(
+    "post",
+    `/students/${encodeURIComponent(studentId)}/admit-senior`,
+    admission,
+    "Unable to admit the student to the Senior school.",
+  );
+
+export const getPromotionPreview = () =>
+  enrolmentRequest("get", "/promotion", null, "Unable to load the promotion list.");
+
+export const applyPromotion = (decisions, confirmLate = false) =>
+  enrolmentRequest(
+    "post",
+    "/promotion",
+    { decisions, confirmLate },
+    "Unable to promote students.",
+  );
+
+export const getPromotionRuns = () =>
+  enrolmentRequest("get", "/promotion/runs", null, "Unable to load past promotions.");
+
+export const undoPromotion = (runId) =>
+  enrolmentRequest(
+    "post",
+    `/promotion/runs/${encodeURIComponent(runId)}/undo`,
+    null,
+    "Unable to undo the promotion.",
+  );

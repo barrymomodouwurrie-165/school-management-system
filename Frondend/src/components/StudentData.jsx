@@ -1,4 +1,12 @@
-import { FaEye, FaEyeSlash, FaKey, FaPen, FaUnlockAlt } from "react-icons/fa";
+import {
+  FaExchangeAlt,
+  FaEye,
+  FaEyeSlash,
+  FaGraduationCap,
+  FaKey,
+  FaPen,
+  FaUnlockAlt,
+} from "react-icons/fa";
 import { useState } from "react";
 
 const StudentData = ({
@@ -8,14 +16,19 @@ const StudentData = ({
   isProvisioning,
   onResetGuardianPassword,
   isResettingGuardian,
+  onMove,
+  onAdmitSenior,
 }) => {
+  const isFormer = ["Transferred", "Graduated"].includes(data.status);
   const [isView, setIsView] = useState(false);
   const statusColor =
     data.color === "green"
       ? "bg-green-600"
       : data.color === "yellow"
         ? "bg-amber-500"
-        : "bg-slate-500";
+        : data.color === "blue"
+          ? "bg-sky-600"
+          : "bg-slate-500";
 
   return (
     <div
@@ -67,7 +80,7 @@ const StudentData = ({
           <button
             type="button"
             onClick={onProvisionGuardian}
-            disabled={isProvisioning || data.status === "Transferred"}
+            disabled={isProvisioning || isFormer}
             className="btn btn-ghost btn-xs"
             aria-label={`Provision guardian portal access for ${data.student_name}`}
             title="Provision guardian portal access"
@@ -84,6 +97,28 @@ const StudentData = ({
           >
             <FaUnlockAlt size={12} />
           </button>
+          {!isFormer && (
+            <button
+              type="button"
+              onClick={onMove}
+              className="btn btn-ghost btn-xs"
+              aria-label={`Move ${data.student_name} to another class`}
+              title="Move student to another class"
+            >
+              <FaExchangeAlt size={12} />
+            </button>
+          )}
+          {data.status === "Graduated" && data.section === "Junior" && (
+            <button
+              type="button"
+              onClick={onAdmitSenior}
+              className="btn btn-ghost btn-xs"
+              aria-label={`Admit ${data.student_name} to the Senior school`}
+              title="Admit to Senior school"
+            >
+              <FaGraduationCap size={12} />
+            </button>
+          )}
         </div>
       </div>
       {isView && (
@@ -124,6 +159,12 @@ const StudentData = ({
           <p className="break-words">
             <strong>Address:</strong> {data.address}
           </p>
+          {data.accessExpiresAt && (
+            <p className="break-words">
+              <strong>Read-only access until:</strong>{" "}
+              {new Date(data.accessExpiresAt).toLocaleDateString()}
+            </p>
+          )}
         </div>
       )}
     </div>

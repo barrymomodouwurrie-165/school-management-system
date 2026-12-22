@@ -7,7 +7,9 @@ import ActivityLog, {
   ACTIVITY_ACTIONS,
   getLogRetentionDays,
 } from "../models/activityLog.js";
-import StudentUser from "../models/studentUser.js";
+import StudentUser, {
+  INACTIVE_STUDENT_STATUSES,
+} from "../models/studentUser.js";
 import GuardianUser from "../models/guardianUser.js";
 import { isAuthentic } from "../models/tokens.js";
 import { getRecentErrors } from "../services/errorMonitor.js";
@@ -135,7 +137,7 @@ systemStatusRouter.get("/", async (_req, res) => {
         .lean(),
       StudentUser.countDocuments({
         mustChangePassword: true,
-        status: { $ne: "Transferred" },
+        status: { $nin: INACTIVE_STUDENT_STATUSES },
       }),
       GuardianUser.countDocuments({ mustChangePassword: true }),
     ]);

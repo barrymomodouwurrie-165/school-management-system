@@ -3,7 +3,10 @@ import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import GuardianUser from "../models/guardianUser.js";
 import GuardianAlertAcknowledgement from "../models/guardianAlertAcknowledgement.js";
-import StudentUser from "../models/studentUser.js";
+import StudentUser, {
+  INACTIVE_STUDENT_STATUSES,
+  studentPortalAccessFilter,
+} from "../models/studentUser.js";
 import AttendanceSession from "../models/attendanceSession.js";
 import StudentResult from "../models/studentResult.js";
 import Exam from "../models/exam.js";
@@ -84,12 +87,14 @@ const isCurrentGuardianForStudent = (guardian, student) => {
 };
 
 const getGuardianPortalData = async (guardian) => {
+  // Children who graduated or left stay visible, read-only, while their
+  // access lasts.
   const linkedStudents = (await StudentUser.find({
     _id: { $in: guardian.students },
-    status: { $ne: "Transferred" },
+    ...studentPortalAccessFilter(),
   })
     .select(
-      "_id student_id first_name last_name class section status guardian_email",
+      "_id student_id first_name last_name class section status guardian_email accessExpiresAt",
     )
     .sort({ last_name: 1, first_name: 1 })
     .lean()).filter((student) => isCurrentGuardianForStudent(guardian, student));
@@ -224,6 +229,9 @@ const getGuardianPortalData = async (guardian) => {
         fullName: `${student.first_name} ${student.last_name}`,
         className: student.class,
         section: student.section,
+        status: student.status,
+        readOnly: INACTIVE_STUDENT_STATUSES.includes(student.status),
+        accessExpiresAt: student.accessExpiresAt ?? null,
         academicYear,
         term: evaluationPeriod,
         previousPeriod,
@@ -383,7 +391,7 @@ guardianRouter.post("/acknowledgements", async (req, res) => {
 
     const student = await StudentUser.findOne({
       _id: studentId,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id student_id guardian_email")
       .lean();

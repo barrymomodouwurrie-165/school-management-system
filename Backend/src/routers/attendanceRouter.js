@@ -2,7 +2,9 @@ import express from "express";
 import mongoose from "mongoose";
 import AttendanceSession from "../models/attendanceSession.js";
 import ClassRoom from "../models/classRoom.js";
-import StudentUser from "../models/studentUser.js";
+import StudentUser, {
+  INACTIVE_STUDENT_STATUSES,
+} from "../models/studentUser.js";
 import { isAuthentic } from "../models/tokens.js";
 import {
   getAcademicPeriod,
@@ -85,7 +87,7 @@ const getTeacherClass = async (classId, teacherId) => {
 };
 
 const getClassStudents = (className) =>
-  StudentUser.find({ class: className, status: { $ne: "Transferred" } })
+  StudentUser.find({ class: className, status: { $nin: INACTIVE_STUDENT_STATUSES } })
     .select("_id student_id first_name last_name gender")
     .sort({ last_name: 1, first_name: 1 })
     .lean();
@@ -96,7 +98,7 @@ const hideTransferredStudents = (session) => {
   return {
     ...session,
     entries: session.entries
-      .filter((entry) => entry.student?.status !== "Transferred")
+      .filter((entry) => !INACTIVE_STUDENT_STATUSES.includes(entry.student?.status))
       .map((entry) => ({
         ...entry,
         studentGender: entry.studentGender || entry.student?.gender,

@@ -1,64 +1,7 @@
 import { isAuthentic } from "../models/tokens.js";
 import { logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
-import StudentUser from "../models/studentUser.js";
-import StudentUsernameCounter from "../models/studentUsernameCounter.js";
-import { provisionGuardianAccess } from "../services/guardianAccounts.js";
-import { generateTemporaryPassword } from "../utils/temporaryPassword.js";
-
-const STUDENT_ID_LIMITS = {
-  Junior: 780,
-  Senior: 700,
-};
-
-const getNextStudentSequence = async (section, academicYear) => {
-  const counterId = `student-username-${section}-${academicYear}`;
-  let counter = await StudentUsernameCounter.findById(counterId).lean();
-
-  if (!counter) {
-    const digits = section === "Junior" ? 3 : 4;
-    const idPattern = new RegExp(`^${academicYear}(\\d{${digits}})$`);
-    const existingStudents = await StudentUser.find({
-      $or: [{ student_id: idPattern }, { username: idPattern }],
-    })
-      .select("student_id username")
-      .lean();
-    const highestSequence = existingStudents.reduce((highest, student) => {
-      return [student.student_id, student.username].reduce(
-        (currentHighest, identifier) => {
-          const match = identifier.match(idPattern);
-          return match
-            ? Math.max(currentHighest, Number(match[1]))
-            : currentHighest;
-        },
-        highest,
-      );
-    }, 0);
-
-    try {
-      await StudentUsernameCounter.updateOne(
-        { _id: counterId },
-        { $setOnInsert: { sequence: highestSequence } },
-        { upsert: true },
-      );
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-    }
-
-    counter = await StudentUsernameCounter.findById(counterId).lean();
-  }
-
-  if (!counter || counter.sequence >= STUDENT_ID_LIMITS[section]) {
-    return null;
-  }
-
-  const updatedCounter = await StudentUsernameCounter.findOneAndUpdate(
-    { _id: counterId, sequence: { $lt: STUDENT_ID_LIMITS[section] } },
-    { $inc: { sequence: 1 } },
-    { new: true },
-  );
-  return updatedCounter?.sequence ?? null;
-};
+import { createStudentAccount } from "../services/studentAccounts.js";
 
 const studentRegister = async (req, res) => {
   let claims;
@@ -141,34 +84,13 @@ const studentRegister = async (req, res) => {
   }
 
   try {
-    const academicYear = String(new Date().getFullYear());
     const sectionName = normalizedSection === "senior" ? "Senior" : "Junior";
-    const sequence = await getNextStudentSequence(sectionName, academicYear);
-    if (sequence === null) {
-      return res.status(409).json({
-        message: `The ${sectionName.toLowerCase()} student ID sequence for ${academicYear} is full.`,
+    const { student, username, password, guardianAccess } =
+      await createStudentAccount({
+        studentData,
+        sectionName,
+        performedBy: claims.id,
       });
-    }
-
-    const sequenceDigits = sectionName === "Junior" ? 3 : 4;
-    const username = `${academicYear}${String(sequence).padStart(sequenceDigits, "0")}`;
-    const password = generateTemporaryPassword(8);
-    const student = await StudentUser.create({
-      ...studentData,
-      section: sectionName,
-      student_id: username,
-      username,
-      password,
-      mustChangePassword: true,
-      status: "Active",
-    });
-    let guardianAccess;
-    try {
-      guardianAccess = await provisionGuardianAccess(student._id);
-    } catch (error) {
-      await StudentUser.deleteOne({ _id: student._id });
-      throw error;
-    }
     logActivity(req, ACTIVITY_ACTIONS.CREATE_STUDENT, {
       targetType: "student",
       targetId: student._id,
@@ -193,6 +115,9 @@ const studentRegister = async (req, res) => {
       guardianAccess,
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({ message: error.message });
+    }
     if (error.code === 11000) {
       return res.status(409).json({
         message:

@@ -3,7 +3,9 @@ import mongoose from "mongoose";
 import ClassRoom from "../models/classRoom.js";
 import Exam from "../models/exam.js";
 import StaffUser from "../models/staffUser.js";
-import StudentUser from "../models/studentUser.js";
+import StudentUser, {
+  INACTIVE_STUDENT_STATUSES,
+} from "../models/studentUser.js";
 import StudentResult from "../models/studentResult.js";
 import StudentResultRemark from "../models/studentResultRemark.js";
 import StudentSuccessFollowUp from "../models/studentSuccessFollowUp.js";
@@ -244,7 +246,7 @@ const getStudentStudyContext = async (studentId) => {
   const student = await StudentUser.findById(studentId)
     .select("class status")
     .lean();
-  if (!student || student.status === "Transferred") return null;
+  if (!student || INACTIVE_STUDENT_STATUSES.includes(student.status)) return null;
 
   const classroom = await ClassRoom.findOne({ name: student.class })
     .select("name section grade program stream_number")
@@ -1100,7 +1102,7 @@ academicsRouter.get("/classes", async (req, res) => {
         .sort({ grade: 1, program: 1, stream_number: 1, name: 1 })
         .lean(),
       StudentUser.aggregate([
-        { $match: { status: { $ne: "Transferred" } } },
+        { $match: { status: { $nin: INACTIVE_STUDENT_STATUSES } } },
         { $group: { _id: "$class", total: { $sum: 1 } } },
       ]),
     ]);
@@ -1149,7 +1151,7 @@ academicsRouter.get("/teacher/classes", async (req, res) => {
       studentClasses.length
         ? StudentUser.find({
             class: { $in: studentClasses },
-            status: { $ne: "Transferred" },
+            status: { $nin: INACTIVE_STUDENT_STATUSES },
           })
             .select("_id student_id first_name last_name class status")
             .sort({ last_name: 1, first_name: 1 })
@@ -1311,7 +1313,7 @@ academicsRouter.get("/teacher/students", async (req, res) => {
 
     const students = await StudentUser.find({
       class: classroom.name,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("student_id first_name last_name gender class section")
       .lean();
@@ -1438,7 +1440,7 @@ academicsRouter.get("/teacher/results", async (req, res) => {
 
     const activeStudentIds = await StudentUser.distinct("_id", {
       class: className,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     });
     const results = await StudentResult.find({
       className,
@@ -1550,7 +1552,7 @@ academicsRouter.post("/teacher/results", async (req, res) => {
     const students = await StudentUser.find({
       _id: { $in: studentIds },
       class: className,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id student_id first_name last_name")
       .lean();
@@ -1704,7 +1706,7 @@ academicsRouter.get("/teacher/success-radar", async (req, res) => {
 
     const students = await StudentUser.find({
       class: classroom.name,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id student_id first_name last_name")
       .sort({ last_name: 1, first_name: 1 })
@@ -1972,7 +1974,7 @@ academicsRouter.post("/teacher/success-radar/follow-ups", async (req, res) => {
     const student = await StudentUser.findOne({
       _id: studentId,
       class: classroom.name,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id")
       .lean();
@@ -2094,7 +2096,7 @@ academicsRouter.get("/teacher/result-remarks", async (req, res) => {
 
     const students = await StudentUser.find({
       class: classroom.name,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id")
       .lean();
@@ -2176,7 +2178,7 @@ academicsRouter.post("/teacher/result-remarks", async (req, res) => {
     const students = await StudentUser.find({
       _id: { $in: studentIds },
       class: classroom.name,
-      status: { $ne: "Transferred" },
+      status: { $nin: INACTIVE_STUDENT_STATUSES },
     })
       .select("_id")
       .lean();

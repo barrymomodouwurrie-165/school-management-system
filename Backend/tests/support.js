@@ -109,7 +109,17 @@ export const startTestEnvironment = async (app, databaseName) => {
           });
         });
       }
-      fs.rmSync(mongodDataDir, { recursive: true, force: true });
+      // Windows can hold mongod's files for a moment after it exits.
+      try {
+        fs.rmSync(mongodDataDir, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 200,
+        });
+      } catch (error) {
+        console.warn(`Could not remove test data folder ${mongodDataDir}: ${error.message}`);
+      }
     }
   };
 

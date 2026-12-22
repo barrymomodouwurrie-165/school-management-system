@@ -444,6 +444,15 @@ const StudentDashboard = ({ theme, toggleTheme }) => {
             {passwordChangeNotice}
           </p>
         )}
+        {profile?.readOnly && (
+          <p role="status" className="alert alert-warning mb-4">
+            {profile.status === "Graduated"
+              ? "Congratulations on graduating!"
+              : "You are no longer enrolled at the school."}{" "}
+            Your account is read-only: you can view your records until{" "}
+            {new Date(profile.accessExpiresAt).toLocaleDateString()}.
+          </p>
+        )}
         <div className="mb-4 flex items-center justify-between">
           <p className="developer-credit text-sm text-base-content/70">
             Designed and Developed by BarryDev-HUB

@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import GuardianUser from "../models/guardianUser.js";
-import StudentUser from "../models/studentUser.js";
+import StudentUser, {
+  INACTIVE_STUDENT_STATUSES,
+} from "../models/studentUser.js";
 
 const provisionGuardianAccess = async (studentId) => {
   const student = await StudentUser.findById(studentId);
@@ -9,9 +11,9 @@ const provisionGuardianAccess = async (studentId) => {
     error.statusCode = 404;
     throw error;
   }
-  if (student.status === "Transferred") {
+  if (INACTIVE_STUDENT_STATUSES.includes(student.status)) {
     const error = new Error(
-      "Guardian portal access cannot be provisioned for a transferred student.",
+      "Guardian portal access cannot be provisioned for a student who has left or graduated.",
     );
     error.statusCode = 409;
     throw error;

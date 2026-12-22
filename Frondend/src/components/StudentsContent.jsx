@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import StudentData from "./StudentData";
 import StudentEditForm from "./StudentEditForm";
+import StudentClassActions from "./StudentClassActions";
 import {
   getAdminStudents,
   provisionStudentGuardianAccess,
@@ -18,6 +19,8 @@ const StudentsContent = ({ initialSearch = "" }) => {
   const [provisioningStudentId, setProvisioningStudentId] = useState("");
   const [guardianReset, setGuardianReset] = useState(null);
   const [resettingStudentId, setResettingStudentId] = useState("");
+  const [classAction, setClassAction] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +40,7 @@ const StudentsContent = ({ initialSearch = "" }) => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   const visibleStudents = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -76,8 +79,8 @@ const StudentsContent = ({ initialSearch = "" }) => {
           ? "green"
           : status === "Suspended"
             ? "yellow"
-            : status === "Transferred"
-              ? "gray"
+            : status === "Graduated"
+              ? "blue"
               : "gray",
     };
   });
@@ -232,6 +235,29 @@ const StudentsContent = ({ initialSearch = "" }) => {
           </div>
         </div>
       )}
+      {classAction && (
+        <StudentClassActions
+          key={`${classAction.mode}-${classAction.student._id}`}
+          student={classAction.student}
+          mode={classAction.mode}
+          onClose={() => setClassAction(null)}
+          onDone={(updatedStudent, message) => {
+            setSuccessMessage(message);
+            if (updatedStudent) {
+              setStudents((current) =>
+                current.map((student) =>
+                  student._id === updatedStudent._id ? updatedStudent : student,
+                ),
+              );
+              setClassAction(null);
+            } else {
+              // A Senior admission adds a new student; keep the panel open
+              // so the one-time password stays visible.
+              setRefreshKey((key) => key + 1);
+            }
+          }}
+        />
+      )}
       {isLoading ? (
         <p role="status" className="py-8 text-center">
           Loading student records...
@@ -268,6 +294,20 @@ const StudentsContent = ({ initialSearch = "" }) => {
                 )
               }
               isResettingGuardian={resettingStudentId === data.id}
+              onMove={() => {
+                setSuccessMessage("");
+                setClassAction({
+                  mode: "move",
+                  student: students.find((student) => student._id === data.id),
+                });
+              }}
+              onAdmitSenior={() => {
+                setSuccessMessage("");
+                setClassAction({
+                  mode: "admit-senior",
+                  student: students.find((student) => student._id === data.id),
+                });
+              }}
             />
           ))}
         </div>

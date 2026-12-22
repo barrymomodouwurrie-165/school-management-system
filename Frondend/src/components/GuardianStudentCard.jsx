@@ -35,6 +35,13 @@ const GuardianStudentCard = ({
         <p className={`mt-1 text-sm ${mutedClass}`}>
           {child.studentId} · {child.className} · {child.section}
         </p>
+        {child.readOnly && (
+          <p className="mt-1 text-sm font-semibold text-amber-600">
+            {child.status === "Graduated" ? "Graduated" : "Left the school"} · records
+            available until{" "}
+            {new Date(child.accessExpiresAt).toLocaleDateString()}
+          </p>
+        )}
       </div>
       <span
         className={`badge border font-bold ${

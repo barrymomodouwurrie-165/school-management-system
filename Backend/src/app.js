@@ -15,6 +15,11 @@ import calendarRouter from "./routers/calendarRouter.js";
 import activityLogRouter from "./routers/activityLogRouter.js";
 import systemStatusRouter from "./routers/systemStatusRouter.js";
 import academicCalendarRouter from "./routers/academicCalendarRouter.js";
+import enrolmentRouter from "./routers/enrolmentRouter.js";
+import {
+  hasStudentPortalAccess,
+  isFormerStudent,
+} from "./models/studentUser.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -80,8 +85,23 @@ app.use(async (req, res, next) => {
 
   try {
     const student = await StudentUser.findById(claims.id)
-      .select("mustChangePassword")
+      .select("mustChangePassword status accessExpiresAt")
       .lean();
+    // Graduates and students who left keep read-only access for a while.
+    if (isFormerStudent(student)) {
+      if (!hasStudentPortalAccess(student)) {
+        return res.status(403).json({
+          message: "Your access to the student portal has ended.",
+          code: "STUDENT_ACCESS_EXPIRED",
+        });
+      }
+      if (req.method !== "GET") {
+        return res.status(403).json({
+          message: "Your student account is read-only because you have left the school.",
+          code: "STUDENT_READ_ONLY",
+        });
+      }
+    }
     if (student?.mustChangePassword) {
       return res.status(403).json({
         message: "Change your temporary password before accessing the student portal.",
@@ -105,5 +125,6 @@ app.use("/api/calendar", calendarRouter);
 app.use("/api/admin/activity-logs", activityLogRouter);
 app.use("/api/admin/system-status", systemStatusRouter);
 app.use("/api/academic-calendar", academicCalendarRouter);
+app.use("/api/enrolment", enrolmentRouter);
 
 export default app;

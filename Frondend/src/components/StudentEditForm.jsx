@@ -11,8 +11,18 @@ const STUDENT_FIELDS = [
   { name: "ethnicity", label: "Ethnicity" },
   { name: "religion", label: "Religion", options: ["Muslim", "Christian", "Others"] },
   { name: "previous_school", label: "Previous school" },
-  { name: "section", label: "Section", options: ["Junior", "Senior"] },
-  { name: "class", label: "Class" },
+  {
+    name: "section",
+    label: "Section",
+    readOnly: true,
+    hint: "Junior graduates join the Senior school with Admit to Senior.",
+  },
+  {
+    name: "class",
+    label: "Class",
+    readOnly: true,
+    hint: "Use Move student in the student list to change the class.",
+  },
   {
     name: "leadership_position",
     label: "Leadership position",
@@ -39,6 +49,16 @@ const STUDENT_FIELDS = [
     optional: true,
   },
 ];
+
+// Graduation is recorded by end-of-year promotion only.
+const getFields = (student) =>
+  student.status === "Graduated"
+    ? STUDENT_FIELDS.map((field) =>
+        field.name === "status"
+          ? { ...field, readOnly: true, hint: "Set by end-of-year promotion." }
+          : field,
+      )
+    : STUDENT_FIELDS;
 
 const StudentEditForm = ({ student, onCancel, onSaved }) => {
   const [values, setValues] = useState(() =>
@@ -104,7 +124,7 @@ const StudentEditForm = ({ student, onCancel, onSaved }) => {
 
       <form onSubmit={handleSubmit}>
         <section className="grid grid-cols-1 gap-3 rounded-lg border p-4 shadow-sm sm:grid-cols-2">
-          {STUDENT_FIELDS.map((field) => {
+          {getFields(student).map((field) => {
             const currentValue = values[field.name];
             const options =
               field.options &&
@@ -124,7 +144,20 @@ const StudentEditForm = ({ student, onCancel, onSaved }) => {
                 <span className="label-text mb-1 font-semibold">
                   {field.label}
                 </span>
-                {options ? (
+                {field.readOnly ? (
+                  <>
+                    <input
+                      id={`edit-student-${field.name}`}
+                      value={currentValue || "Not set"}
+                      className="input input-bordered input-sm"
+                      readOnly
+                      disabled
+                    />
+                    <span className="mt-1 text-xs text-base-content/60">
+                      {field.hint}
+                    </span>
+                  </>
+                ) : options ? (
                   <select
                     id={`edit-student-${field.name}`}
                     name={field.name}

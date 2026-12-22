@@ -30,7 +30,8 @@ const ClassStudentsPage = ({ classroom, onBack, onRenewStudentPassword }) => {
     () =>
       students.filter(
         (student) =>
-          student.class === classroom?.name && student.status !== "Transferred",
+          student.class === classroom?.name &&
+          !["Transferred", "Graduated"].includes(student.status),
       ),
     [students, classroom],
   );

@@ -1,4 +1,4 @@
-// Tests for admin-managed term dates. Run with `npm test` from the Backend folder.
+
 import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -33,8 +33,6 @@ const { loadAcademicCalendar, migrateLegacyCalendarEventTypes } = await import(
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// The formula used before term dates could be saved, kept here to prove the
-// default schedule is unchanged.
 const originalFormula = (value) => {
   const [y, m, d] = value.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));

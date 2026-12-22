@@ -12,6 +12,9 @@ import bcrypt from "bcrypt";
 import AdminUser from "../models/adminUser.js";
 import StaffUser from "../models/staffUser.js";
 import StudentUser, {
+  getAlumniAccessExpiry,
+  hasStudentPortalAccess,
+  isFormerStudent,
   STUDENT_LEADERSHIP_POSITIONS,
 } from "../models/studentUser.js";
 import GuardianUser from "../models/guardianUser.js";
@@ -33,6 +36,10 @@ import {
 } from "../services/guardianAccounts.js";
 import { getChangedFields, logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
+import {
+  closeEnrolment,
+  recordEnrolmentStart,
+} from "../services/enrolment.js";
 
 const userRouter = express.Router();
 const REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
@@ -219,6 +226,14 @@ const isAdminRequest = (req, res) => {
   }
 
   return true;
+};
+
+const getAdminId = (req) => {
+  try {
+    return isAuthentic(req).id ?? null;
+  } catch {
+    return null;
+  }
 };
 
 const getAdminClaims = (req, res) => {
@@ -752,7 +767,7 @@ userRouter.get("/student/profile", async (req, res) => {
   try {
     const student = await StudentUser.findById(claims.id)
       .select(
-        "student_id first_name last_name gender date_of_birth nationality phone_number ethnicity religion previous_school section class enrollment_date guardian_name guardian_phone guardian_email guardian_address status mustChangePassword",
+        "student_id first_name last_name gender date_of_birth nationality phone_number ethnicity religion previous_school section class enrollment_date guardian_name guardian_phone guardian_email guardian_address status mustChangePassword accessExpiresAt",
       )
       .lean();
     if (!student) {
@@ -779,6 +794,8 @@ userRouter.get("/student/profile", async (req, res) => {
       enrollmentDate: student.enrollment_date,
       status: student.status,
       mustChangePassword: Boolean(student.mustChangePassword),
+      readOnly: isFormerStudent(student),
+      accessExpiresAt: student.accessExpiresAt ?? null,
       gender: student.gender,
       dateOfBirth: student.date_of_birth,
       nationality: student.nationality,
@@ -1145,7 +1162,7 @@ userRouter.get("/students", async (req, res) => {
   try {
     const students = await StudentUser.find()
       .select(
-        "student_id username first_name last_name gender nationality ethnicity date_of_birth phone_number religion previous_school section class leadership_position enrollment_date guardian_name guardian_phone guardian_email guardian_address status",
+        "student_id username first_name last_name gender nationality ethnicity date_of_birth phone_number religion previous_school section class leadership_position enrollment_date guardian_name guardian_phone guardian_email guardian_address status leftAt accessExpiresAt previousStudentRecord",
       )
       .sort({ last_name: 1, first_name: 1 })
       .lean();
@@ -1267,7 +1284,7 @@ userRouter.put("/students/:id", async (req, res) => {
   if (
     req.body.status !== undefined &&
     req.body.status !== "" &&
-    !["Active", "Suspended", "Transferred"].includes(req.body.status)
+    !["Active", "Suspended", "Transferred", "Graduated"].includes(req.body.status)
   ) {
     return res.status(400).json({ message: "Student status is invalid." });
   }
@@ -1288,6 +1305,43 @@ userRouter.put("/students/:id", async (req, res) => {
     const previousStudent = await StudentUser.findById(req.params.id)
       .select(STUDENT_RECORD_FIELDS.join(" "))
       .lean();
+    if (!previousStudent) {
+      return res.status(404).json({ message: "Student was not found." });
+    }
+
+    // Class changes go through Move student so they are kept in the class
+    // history, and Graduated is set only by end-of-year promotion.
+    if (
+      updates.class !== previousStudent.class ||
+      updates.section !== previousStudent.section
+    ) {
+      return res.status(400).json({
+        message:
+          "Use Move student to change a student's class, so the change is kept in their class history.",
+      });
+    }
+    const previousStatus = previousStudent.status || "Active";
+    const nextStatus = updates.status || "Active";
+    if (
+      (nextStatus === "Graduated") !== (previousStatus === "Graduated")
+    ) {
+      return res.status(400).json({
+        message:
+          "Graduation is recorded by end-of-year promotion and cannot be changed here.",
+      });
+    }
+    const isLeaving = nextStatus === "Transferred" && previousStatus !== "Transferred";
+    const isReturning = previousStatus === "Transferred" && nextStatus !== "Transferred";
+    const statusChangedAt = new Date();
+    if (isLeaving) {
+      updates.leftAt = statusChangedAt;
+      updates.accessExpiresAt = getAlumniAccessExpiry(statusChangedAt);
+    }
+    if (isReturning) {
+      updates.leftAt = null;
+      updates.accessExpiresAt = null;
+    }
+
     const student = await StudentUser.findByIdAndUpdate(
       req.params.id,
       { $set: updates, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
@@ -1300,6 +1354,20 @@ userRouter.put("/students/:id", async (req, res) => {
 
     if (!student) {
       return res.status(404).json({ message: "Student was not found." });
+    }
+    if (isLeaving) {
+      await closeEnrolment(previousStudent, {
+        endReason: "left",
+        endDate: statusChangedAt,
+        performedBy: getAdminId(req),
+      });
+    }
+    if (isReturning) {
+      await recordEnrolmentStart(student, {
+        startDate: statusChangedAt,
+        performedBy: getAdminId(req),
+        note: "Returned to the school.",
+      });
     }
     logStudentChanges(req, previousStudent, student);
 
@@ -1771,6 +1839,25 @@ userRouter.post("/login", async (req, res) => {
         .json({ message: "Invalid username/email or password." });
     }
 
+    if (normalizedRole === "student" && !hasStudentPortalAccess(user)) {
+      logActivity(
+        req,
+        ACTIVITY_ACTIONS.LOGIN_FAILED,
+        {
+          attemptedIdentifier: normalizedIdentifier,
+          attemptedRole: normalizedRole,
+          reason: "access_expired",
+          accountId: user._id,
+        },
+        { user: null },
+      );
+      return res.status(403).json({
+        message:
+          "Your access to the student portal has ended. Please contact the school office.",
+        code: "STUDENT_ACCESS_EXPIRED",
+      });
+    }
+
     const accessToken = generateAccessToken(user);
     const refreshToken = await generateRefreshToken(user);
     res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
@@ -1792,6 +1879,9 @@ userRouter.post("/login", async (req, res) => {
         username: user.username,
         role: user.role,
         mustChangePassword: Boolean(user.mustChangePassword),
+        ...(normalizedRole === "student" && isFormerStudent(user)
+          ? { readOnly: true, accessExpiresAt: user.accessExpiresAt }
+          : {}),
       },
     });
   } catch (error) {

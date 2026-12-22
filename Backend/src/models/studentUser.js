@@ -1,6 +1,39 @@
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 
+// Students who have left: graduates and students transferred out of the
+// school. They are hidden from class lists and keep read-only access to
+// their own records until accessExpiresAt.
+export const INACTIVE_STUDENT_STATUSES = ["Transferred", "Graduated"];
+
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+/** How long graduates and leavers keep read-only access (STUDENT_ALUMNI_ACCESS_DAYS, default 365). */
+export const getAlumniAccessDays = () => {
+  const days = Number(process.env.STUDENT_ALUMNI_ACCESS_DAYS);
+  return Number.isFinite(days) && days >= 0 ? days : 365;
+};
+
+export const getAlumniAccessExpiry = (leftAt = new Date()) =>
+  new Date(leftAt.getTime() + getAlumniAccessDays() * DAY_IN_MILLISECONDS);
+
+export const isFormerStudent = (student) =>
+  INACTIVE_STUDENT_STATUSES.includes(student?.status);
+
+/** Current students, and former students whose read-only access lasts. */
+export const hasStudentPortalAccess = (student, now = new Date()) =>
+  Boolean(student) &&
+  (!isFormerStudent(student) ||
+    (student.accessExpiresAt instanceof Date && student.accessExpiresAt > now));
+
+/** Query filter matching hasStudentPortalAccess. */
+export const studentPortalAccessFilter = (now = new Date()) => ({
+  $or: [
+    { status: { $nin: INACTIVE_STUDENT_STATUSES } },
+    { accessExpiresAt: { $gt: now } },
+  ],
+});
+
 export const STUDENT_LEADERSHIP_POSITIONS = [
   "Head Boy",
   "Head Girl",
@@ -43,8 +76,18 @@ const studentSchema = new mongoose.Schema(
     mustChangePassword: { type: Boolean, default: false },
     status: {
       type: String,
-      enum: ["Active", "Suspended", "Transferred"],
+      enum: ["Active", "Suspended", "Transferred", "Graduated"],
       default: "Active",
+    },
+    // Set when the student graduates or leaves the school.
+    leftAt: { type: Date, default: null },
+    accessExpiresAt: { type: Date, default: null },
+    // A Senior admission made from this school's Junior graduate points to
+    // the Junior record.
+    previousStudentRecord: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "StudentUser",
+      default: null,
     },
   },
   { timestamps: true },
