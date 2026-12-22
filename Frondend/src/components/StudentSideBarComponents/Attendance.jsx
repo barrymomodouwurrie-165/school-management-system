@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { getStudentAttendance } from "../../utils/studentApi";
-import { getAcademicPeriod, TERMS } from "../../utils/academicPeriod";
-
-const initialTerm = getAcademicPeriod().term || TERMS[TERMS.length - 1];
+import { TERMS } from "../../utils/academicPeriod";
 
 const formatDate = (value) => {
   const date = new Date(value);
@@ -25,13 +23,16 @@ const statusClassNames = {
 
 const Attendance = () => {
   const [attendance, setAttendance] = useState(null);
-  const [selectedTerm, setSelectedTerm] = useState(initialTerm);
+  // null until the server tells us the current term in its first response.
+  const [requestedTerm, setRequestedTerm] = useState(null);
+  const selectedTerm = requestedTerm ?? attendance?.term ?? TERMS[TERMS.length - 1];
+  const setSelectedTerm = setRequestedTerm;
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    getStudentAttendance(selectedTerm)
+    getStudentAttendance(requestedTerm)
       .then((result) => {
         if (active) setAttendance(result);
       })
@@ -45,7 +46,7 @@ const Attendance = () => {
     return () => {
       active = false;
     };
-  }, [selectedTerm]);
+  }, [requestedTerm]);
 
   if (isLoading) {
     return (

@@ -6,7 +6,7 @@ const schoolCalendarEventSchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 3000, default: "" },
     type: {
       type: String,
-      enum: ["term-date", "school-event"],
+      enum: ["holiday", "school-event"],
       required: true,
     },
     startDate: { type: Date, required: true },

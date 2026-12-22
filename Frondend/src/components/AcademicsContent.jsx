@@ -4,10 +4,11 @@ import ClassesContent from "./ClassesContent";
 import SubjectsContent from "./SubjectsContent";
 import ExamsContent from "./ExamsContent";
 import AdminResults from "./AdminResults";
+import AdminTermDates from "./AdminTermDates";
 
-const AcademicsContent = ({ onViewClass }) => {
+const AcademicsContent = ({ onViewClass, initialAcademicsTab }) => {
   const [addButton, setAddButton] = useState("");
-  const [isActive, setIsActive] = useState("classes");
+  const [isActive, setIsActive] = useState(initialAcademicsTab || "classes");
 
   const handleAddButton = () => {
     if (isActive === "classes") setAddButton("addClass");
@@ -20,14 +21,18 @@ const AcademicsContent = ({ onViewClass }) => {
           <div className="flex flex-col">
             <h2 className="text-lg font-bold font-sans">ACADEMICS</h2>
             <p className="text-base-content/70">
-              Classes, Subjects, Exams, and Results
+              Classes, Subjects, Exams, Results, and Term Dates
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={handleAddButton}
-          disabled={isActive === "subjects" || isActive === "results"}
+          disabled={
+            isActive === "subjects" ||
+            isActive === "results" ||
+            isActive === "term-dates"
+          }
           title={
             isActive === "classes"
               ? "Create a classroom"
@@ -35,7 +40,9 @@ const AcademicsContent = ({ onViewClass }) => {
                 ? "Create an exam"
                 : isActive === "subjects"
                   ? "Subjects are managed in the curriculum catalog"
-                  : "Results are published below"
+                  : isActive === "term-dates"
+                    ? "Set each term's dates below"
+                    : "Results are published below"
           }
           className="btn btn-primary btn-sm flex justify-center rounded-md"
         >
@@ -49,6 +56,8 @@ const AcademicsContent = ({ onViewClass }) => {
               "Curriculum catalog"
             ) : isActive === "results" ? (
               "Results"
+            ) : isActive === "term-dates" ? (
+              "Term Dates"
             ) : (
               <>
                 <FaPlus />
@@ -58,7 +67,7 @@ const AcademicsContent = ({ onViewClass }) => {
           </span>
         </button>
       </div>
-      <div className="my-4 grid grid-cols-2 sm:grid-cols-4">
+      <div className="my-4 grid grid-cols-2 sm:grid-cols-5">
         <button
           onClick={() => {
             setIsActive("classes");
@@ -95,6 +104,15 @@ const AcademicsContent = ({ onViewClass }) => {
         >
           Results
         </button>
+        <button
+          onClick={() => {
+            setIsActive("term-dates");
+            setAddButton("");
+          }}
+          className={`border-b-2 ${isActive === "term-dates" ? "border-blue-950" : ""}`}
+        >
+          Term Dates
+        </button>
       </div>
       {isActive === "classes" ? (
         <ClassesContent
@@ -106,6 +124,8 @@ const AcademicsContent = ({ onViewClass }) => {
         <SubjectsContent addButton={addButton} setAddButton={setAddButton} />
       ) : isActive === "exams" ? (
         <ExamsContent addButton={addButton} setAddButton={setAddButton} />
+      ) : isActive === "term-dates" ? (
+        <AdminTermDates />
       ) : (
         <AdminResults />
       )}

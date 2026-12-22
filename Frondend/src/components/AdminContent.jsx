@@ -8,9 +8,9 @@ import {
 import AdminStatus from "./AdminStatus";
 import AdminRecentActivity from "./AdminRecentActivity";
 import { getAdminDashboardOverview } from "../utils/adminApi";
-import { getAcademicPeriod } from "../utils/academicPeriod";
+import { useCurrentAcademicPeriod } from "../utils/academicPeriod";
 
-const AdminContent = ({ isOpen, onNavigate }) => {
+const AdminContent = ({ isOpen, onNavigate, onOpenTermDates }) => {
   const [overview, setOverview] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ const AdminContent = ({ isOpen, onNavigate }) => {
     };
   }, []);
 
-  const academicPeriod = getAcademicPeriod();
+  const { period: academicPeriod } = useCurrentAcademicPeriod();
   const stats = overview?.stats;
   const cards = [
     {
@@ -85,11 +85,36 @@ const AdminContent = ({ isOpen, onNavigate }) => {
       <div className={`${isOpen ? "px-4 py-2" : "px-4 py-8"}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl font-bold font-sans">DASHBOARD OVERVIEW</h1>
-          <p className="text-sm text-base-content/70">
-            Academic year             {academicPeriod.academicYear} &middot;{" "}
-            {academicPeriod.periodLabel}
-          </p>
+          {academicPeriod && (
+            <p className="text-sm text-base-content/70">
+              Academic year {academicPeriod.academicYear} &middot;{" "}
+              {academicPeriod.periodLabel}
+            </p>
+          )}
         </div>
+
+        {academicPeriod?.source === "default" && (
+          <div role="status" className="alert alert-warning mt-4">
+            <div>
+              <p className="font-bold">
+                Term dates for {academicPeriod.academicYear} are not set
+              </p>
+              <p className="text-sm">
+                The default schedule (13-week terms from 16 September) is in
+                use for attendance and the school calendar.
+              </p>
+            </div>
+            {onOpenTermDates && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onOpenTermDates}
+              >
+                Set term dates
+              </button>
+            )}
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="mt-4 text-sm text-error">

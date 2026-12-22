@@ -4,7 +4,11 @@ import AttendanceSession from "../models/attendanceSession.js";
 import ClassRoom from "../models/classRoom.js";
 import StudentUser from "../models/studentUser.js";
 import { isAuthentic } from "../models/tokens.js";
-import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
+import {
+  getAcademicPeriod,
+  getAcademicYearRange,
+  TERMS,
+} from "../utils/academicPeriod.js";
 import { logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
@@ -221,8 +225,7 @@ attendanceRouter.get("/student/me", async (req, res) => {
     }
 
     const startYear = Number(academicYear.slice(0, 4));
-    const yearStart = new Date(Date.UTC(startYear, 8, 16));
-    const yearEnd = new Date(Date.UTC(startYear + 1, 8, 16));
+    const { start: yearStart, end: yearEnd } = getAcademicYearRange(startYear);
 
     const sessions = await AttendanceSession.find({
       date: { $gte: yearStart, $lt: yearEnd },
@@ -363,6 +366,7 @@ attendanceRouter.get("/admin/sessions", async (req, res) => {
       },
       sessions: sessions.map((session) => ({
         ...session,
+        term: session.term || getAcademicPeriod(session.date).term,
         analysis: getAttendanceAnalysis(session.entries),
       })),
     });

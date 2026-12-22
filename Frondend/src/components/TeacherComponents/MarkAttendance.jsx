@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { FaDotCircle, FaSdCard } from "react-icons/fa";
 import AttendanceRoster from "./AttendanceRoster";
-import { getAcademicPeriod } from "../../utils/academicPeriod";
+import { useCurrentAcademicPeriod } from "../../utils/academicPeriod";
 import {
   getTeacherAttendanceClasses,
   getClassAttendanceSessions,
@@ -42,7 +42,13 @@ const MarkAttendance = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
   const date = dayjs().format("YYYY-MM-DD");
-  const academicPeriod = getAcademicPeriod(date);
+  const { period: currentPeriod, error: periodError } =
+    useCurrentAcademicPeriod();
+  const academicPeriod = currentPeriod ?? {
+    academicYear: "",
+    periodLabel: periodError ? "term unavailable" : "Loading term...",
+    isTermOpen: false,
+  };
 
   const classroom = classrooms.find((item) => item._id === classId);
   const students = classroom?.students ?? EMPTY_STUDENTS;
@@ -241,9 +247,19 @@ const MarkAttendance = () => {
           Weekends are not school days, so attendance can't be saved today.
         </p>
       )}
-      {!academicPeriod.isTermOpen && (
+      {currentPeriod && !currentPeriod.isTermOpen && (
         <p className="my-2 text-sm text-base-content/70">
-          Attendance is closed during {academicPeriod.periodLabel}.
+          Attendance is closed during {currentPeriod.periodLabel}.
+          {currentPeriod.nextTermStartDate &&
+            ` The next term starts on ${new Date(
+              `${currentPeriod.nextTermStartDate}T00:00:00`,
+            ).toLocaleDateString()}.`}
+        </p>
+      )}
+      {periodError && (
+        <p role="alert" className="my-2 text-sm text-error">
+          {periodError} Attendance cannot be saved until the current term
+          loads.
         </p>
       )}
 

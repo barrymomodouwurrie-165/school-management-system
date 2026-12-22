@@ -47,6 +47,7 @@ const AdminDashboard = ({ theme, toggleTheme }) => {
   const [staffSearchQuery, setStaffSearchQuery] = useState("");
   const [selectedClassroom, setSelectedClassroom] = useState(null);
   const [studentForPasswordReset, setStudentForPasswordReset] = useState(null);
+  const [academicsTab, setAcademicsTab] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isClick, setIsClick] = useState(false);
   const [assign, setAssign] = useState(false);
@@ -131,6 +132,7 @@ const AdminDashboard = ({ theme, toggleTheme }) => {
   ];
   const ActivePage = PAGES[activePage];
   const navigateToPage = (page) => {
+    setAcademicsTab(null);
     if (page !== activePage) {
       setPageHistory((history) => [...history, activePage]);
       setActivePage(page);
@@ -323,6 +325,11 @@ const AdminDashboard = ({ theme, toggleTheme }) => {
             navigateToPage("student-password-reset");
           }}
           onBack={navigateBack}
+          initialAcademicsTab={academicsTab}
+          onOpenTermDates={() => {
+            navigateToPage("academics");
+            setAcademicsTab("term-dates");
+          }}
           initialSearch={
             activePage === "students"
               ? studentSearchQuery

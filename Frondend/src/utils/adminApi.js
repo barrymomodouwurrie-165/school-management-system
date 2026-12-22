@@ -199,6 +199,67 @@ export const resetStudentGuardianPassword = async (studentId) => {
   }
 };
 
+export const getTermDates = async () => {
+  try {
+    const response = await axios.get(
+      `${API_URL}/academic-calendar/years`,
+      getAdminConfig(),
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to load term dates."), {
+      cause: error,
+    });
+  }
+};
+
+/**
+ * Saves a year's term dates. If saved attendance would fall outside the new
+ * terms, the error has `code` "ATTENDANCE_OUTSIDE_TERMS" plus `count` and
+ * `examples`; save again with `confirmAttendanceOutsideTerms` to go ahead.
+ */
+export const saveTermDates = async (
+  startYear,
+  terms,
+  { confirmAttendanceOutsideTerms = false } = {},
+) => {
+  try {
+    const response = await axios.put(
+      `${API_URL}/academic-calendar/years/${encodeURIComponent(startYear)}`,
+      { terms, confirmAttendanceOutsideTerms },
+      getAdminConfig(),
+    );
+    return response.data;
+  } catch (error) {
+    const data = error.response?.data;
+    const requestError = new Error(
+      getErrorMessage(error, "Unable to save the term dates."),
+      { cause: error },
+    );
+    if (data?.code) {
+      requestError.code = data.code;
+      requestError.count = data.count;
+      requestError.examples = data.examples ?? [];
+    }
+    throw requestError;
+  }
+};
+
+export const deleteTermDates = async (startYear) => {
+  try {
+    const response = await axios.delete(
+      `${API_URL}/academic-calendar/years/${encodeURIComponent(startYear)}`,
+      getAdminConfig(),
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to remove the term dates."),
+      { cause: error },
+    );
+  }
+};
+
 export const getSystemStatus = async () => {
   try {
     const response = await axios.get(

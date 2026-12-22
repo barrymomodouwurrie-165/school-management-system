@@ -8,7 +8,11 @@ import AttendanceSession from "../models/attendanceSession.js";
 import StudentResult from "../models/studentResult.js";
 import Exam from "../models/exam.js";
 import FeedbackSubmission from "../models/feedbackSubmission.js";
-import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
+import {
+  getAcademicPeriod,
+  getAcademicYearRange,
+  TERMS,
+} from "../utils/academicPeriod.js";
 import { isAuthentic } from "../models/tokens.js";
 import { logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
@@ -94,8 +98,7 @@ const getGuardianPortalData = async (guardian) => {
   const evaluationPeriod = period.term || TERMS[TERMS.length - 1];
   const startYear = Number(period.academicYear.slice(0, 4));
   const academicYear = getAcademicYearLabel(period.academicYear);
-  const yearStart = new Date(Date.UTC(startYear, 8, 16));
-  const yearEnd = new Date(Date.UTC(startYear + 1, 8, 16));
+  const { start: yearStart, end: yearEnd } = getAcademicYearRange(startYear);
   const today = new Date();
   const todayStart = new Date(
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),

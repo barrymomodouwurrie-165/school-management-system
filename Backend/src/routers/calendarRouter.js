@@ -4,9 +4,10 @@ import { isAuthentic } from "../models/tokens.js";
 import SchoolCalendarEvent from "../models/schoolCalendarEvent.js";
 import { getChangedFields, logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
+import { getSavedAcademicYears } from "../utils/academicPeriod.js";
 
 const calendarRouter = express.Router();
-const EVENT_TYPES = ["term-date", "school-event"];
+const EVENT_TYPES = ["holiday", "school-event"];
 
 const getClaimsForRole = (req, res, role) => {
   let claims;
@@ -52,7 +53,7 @@ const getEventInput = (body) => {
     return { error: "Provide an event title of up to 160 characters." };
   }
   if (!EVENT_TYPES.includes(type)) {
-    return { error: "Event type must be a term date or school event." };
+    return { error: "Event type must be a holiday / break or a school event." };
   }
   if (description.length > 3000) {
     return { error: "Event description must be 3000 characters or fewer." };
@@ -69,14 +70,40 @@ const getEventInput = (body) => {
   };
 };
 
-const getUpcomingEvents = () => {
+// Terms come from the admin's Term Dates page. They appear on every
+// calendar automatically and are changed there, not as calendar events.
+const getTermEvents = () =>
+  getSavedAcademicYears().flatMap(({ startYear, terms }) =>
+    terms.map((term, index) => ({
+      _id: `term-${startYear}-${index + 1}`,
+      title: `${term.name} ${startYear}/${startYear + 1}`,
+      description: "",
+      type: "term",
+      startDate: term.startDate,
+      endDate: term.endDate,
+      generated: true,
+    })),
+  );
+
+const sortEvents = (events) =>
+  events.sort(
+    (first, second) =>
+      new Date(first.startDate) - new Date(second.startDate) ||
+      first.title.localeCompare(second.title),
+  );
+
+const getUpcomingEvents = async () => {
   const now = new Date();
   const today = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
-  return SchoolCalendarEvent.find({ endDate: { $gte: today } })
+  const events = await SchoolCalendarEvent.find({ endDate: { $gte: today } })
     .sort({ startDate: 1, title: 1 })
     .lean();
+  return sortEvents([
+    ...events,
+    ...getTermEvents().filter((term) => term.endDate >= today),
+  ]);
 };
 
 calendarRouter.get("/events", async (req, res) => {
@@ -85,7 +112,7 @@ calendarRouter.get("/events", async (req, res) => {
     const events = await SchoolCalendarEvent.find()
       .sort({ startDate: 1, title: 1 })
       .lean();
-    return res.status(200).json(events);
+    return res.status(200).json(sortEvents([...events, ...getTermEvents()]));
   } catch (error) {
     console.error("Admin calendar event retrieval failed:", error.message);
     return res

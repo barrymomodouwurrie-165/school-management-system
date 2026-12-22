@@ -49,7 +49,8 @@ const getDateRange = (event) => {
 
 const getEventTypeLabel = (type) =>
   ({
-    "term-date": "Term date",
+    holiday: "Holiday / break",
+    term: "Term",
     "school-event": "School event",
     exam: "Exam",
   })[type] || "School event";
@@ -112,7 +113,7 @@ const AdminCalendar = ({ isOpen }) => {
       ...events.map((event) => ({
         ...event,
         id: event._id,
-        source: "event",
+        source: event.generated ? "term" : "event",
       })),
       ...exams.map((exam) => ({
         ...exam,
@@ -311,7 +312,7 @@ const AdminCalendar = ({ isOpen }) => {
                     }))
                   }
                 >
-                  <option value="term-date">Term date</option>
+                  <option value="holiday">Holiday / break</option>
                   <option value="school-event">School event</option>
                 </select>
               </label>
@@ -459,18 +460,34 @@ const AdminCalendar = ({ isOpen }) => {
                 {week.map((date) => {
                   const dateKey = getDateKey(date);
                   const isCurrentMonth = date.getMonth() === month;
+                  // Terms last for weeks, so the grid marks only the days
+                  // they start and end; other items count on every day.
                   const dayItems = calendarItems.filter((item) => {
                     const startDate = String(item.startDate).slice(0, 10);
                     const endDate = String(item.endDate).slice(0, 10);
-                    return dateKey >= startDate && dateKey <= endDate;
+                    return (
+                      item.source !== "term" &&
+                      dateKey >= startDate &&
+                      dateKey <= endDate
+                    );
                   });
+                  const termMarkers = calendarItems
+                    .filter((item) => item.source === "term")
+                    .flatMap((item) => [
+                      ...(String(item.startDate).slice(0, 10) === dateKey
+                        ? [`${item.title.split(" ").slice(0, 2).join(" ")} starts`]
+                        : []),
+                      ...(String(item.endDate).slice(0, 10) === dateKey
+                        ? [`${item.title.split(" ").slice(0, 2).join(" ")} ends`]
+                        : []),
+                    ]);
                   const dateLabel = formatDate(dateKey);
                   return (
                     <button
                       key={dateKey}
                       type="button"
                       role="gridcell"
-                      aria-label={`${dateLabel}${dayItems.length ? `, ${dayItems.length} scheduled items` : ""}`}
+                      aria-label={`${dateLabel}${termMarkers.length ? `, ${termMarkers.join(", ")}` : ""}${dayItems.length ? `, ${dayItems.length} scheduled items` : ""}`}
                       aria-current={dateKey === todayKey ? "date" : undefined}
                       aria-selected={dateKey === selectedDateKey}
                       onClick={() => setSelectedDateKey(dateKey)}
@@ -489,6 +506,14 @@ const AdminCalendar = ({ isOpen }) => {
                       >
                         {date.getDate()}
                       </span>
+                      {termMarkers.map((marker) => (
+                        <span
+                          key={marker}
+                          className="mt-1 text-[10px] font-semibold leading-tight text-success sm:text-xs"
+                        >
+                          {marker}
+                        </span>
+                      ))}
                       {dayItems.length > 0 && (
                         <span className="mt-1 text-[10px] leading-tight text-primary sm:text-xs">
                           {dayItems.length}{" "}
@@ -574,6 +599,11 @@ const AdminCalendar = ({ isOpen }) => {
                     {event.source === "exam" && (
                       <p className="mt-2 text-xs text-base-content/60">
                         Manage exam schedules in Academics &gt; Exams.
+                      </p>
+                    )}
+                    {event.source === "term" && (
+                      <p className="mt-2 text-xs text-base-content/60">
+                        Change term dates in Academics &gt; Term Dates.
                       </p>
                     )}
                   </li>

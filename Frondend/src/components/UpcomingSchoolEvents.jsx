@@ -11,7 +11,8 @@ const formatDate = (value) => {
 
 const getEventLabel = (type) =>
   ({
-    "term-date": "Term date",
+    holiday: "Holiday / break",
+    term: "Term",
     "school-event": "School event",
     exam: "Exam",
   })[type] || "School event";
@@ -28,7 +29,7 @@ const UpcomingSchoolEvents = ({
     <header className="mb-4">
       <h2 className="text-lg font-bold">School dates &amp; events</h2>
       <p className={`mt-1 text-sm ${mutedClass}`}>
-        Upcoming term dates, school events, and exam schedules.
+        Upcoming terms, holidays, school events, and exam schedules.
       </p>
     </header>
 

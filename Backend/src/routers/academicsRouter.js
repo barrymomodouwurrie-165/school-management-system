@@ -14,7 +14,11 @@ import { publishResultEntryAnnouncement } from "../services/resultEntryNotificat
 import Subject from "../models/subject.js";
 import { isSubjectAvailableForClass } from "../data/subjectCatalog.js";
 import { isAuthentic } from "../models/tokens.js";
-import { getAcademicPeriod, TERMS } from "../utils/academicPeriod.js";
+import {
+  getAcademicPeriod,
+  getAcademicYearRange,
+  TERMS,
+} from "../utils/academicPeriod.js";
 import { logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
@@ -144,7 +148,7 @@ const isEvaluationPeriod = (value) =>
   TERMS.includes(value);
 
 const getCurrentAcademicYear = (date = new Date()) => {
-  const startYear = date.getMonth() >= 8 ? date.getFullYear() : date.getFullYear() - 1;
+  const startYear = Number(getAcademicPeriod(date).academicYear.slice(0, 4));
   return `${startYear}/${startYear + 1}`;
 };
 
@@ -1658,8 +1662,7 @@ academicsRouter.get("/teacher/success-radar", async (req, res) => {
       evaluationPeriod,
     );
     const startYear = Number(academicYear.slice(0, 4));
-    const yearStart = new Date(Date.UTC(startYear, 8, 16));
-    const yearEnd = new Date(Date.UTC(startYear + 1, 8, 16));
+    const { start: yearStart, end: yearEnd } = getAcademicYearRange(startYear);
 
     const students = await StudentUser.find({
       class: classroom.name,
