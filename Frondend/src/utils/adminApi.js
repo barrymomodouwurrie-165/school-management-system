@@ -183,6 +183,37 @@ export const provisionStudentGuardianAccess = async (studentId) => {
   }
 };
 
+export const resetStudentGuardianPassword = async (studentId) => {
+  try {
+    const response = await axios.post(
+      `${API_URL}/users/students/${encodeURIComponent(studentId)}/guardian-password-reset`,
+      {},
+      getAdminConfig(),
+    );
+    return response.data.guardianReset;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to reset the guardian password."),
+      { cause: error },
+    );
+  }
+};
+
+export const getSystemStatus = async () => {
+  try {
+    const response = await axios.get(
+      `${API_URL}/admin/system-status`,
+      getAdminConfig(),
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to retrieve system status."),
+      { cause: error },
+    );
+  }
+};
+
 export const getAdminProfile = async () => {
   try {
     const response = await axios.get(

@@ -1,7 +1,14 @@
-import { FaEye, FaEyeSlash, FaKey, FaPen } from "react-icons/fa";
+import { FaEye, FaEyeSlash, FaKey, FaPen, FaUnlockAlt } from "react-icons/fa";
 import { useState } from "react";
 
-const StudentData = ({ data, onEdit, onProvisionGuardian, isProvisioning }) => {
+const StudentData = ({
+  data,
+  onEdit,
+  onProvisionGuardian,
+  isProvisioning,
+  onResetGuardianPassword,
+  isResettingGuardian,
+}) => {
   const [isView, setIsView] = useState(false);
   const statusColor =
     data.color === "green"
@@ -66,6 +73,16 @@ const StudentData = ({ data, onEdit, onProvisionGuardian, isProvisioning }) => {
             title="Provision guardian portal access"
           >
             <FaKey size={12} />
+          </button>
+          <button
+            type="button"
+            onClick={onResetGuardianPassword}
+            disabled={isResettingGuardian}
+            className="btn btn-ghost btn-xs"
+            aria-label={`Reset guardian password for ${data.student_name}`}
+            title="Reset guardian password"
+          >
+            <FaUnlockAlt size={12} />
           </button>
         </div>
       </div>

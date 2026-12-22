@@ -14,7 +14,9 @@ const studentSchema = new mongoose.Schema(
   {
     student_id: { type: String, required: true, unique: true },
     username: { type: String, required: true, unique: true, trim: true },
-    password: { type: String, required: true, minlength: 9, select: false },
+    // 8 allows the generated temporary password; passwords students choose
+    // themselves must be 9+ characters (checked in the change-password route).
+    password: { type: String, required: true, minlength: 8, select: false },
     refreshTokenHash: { type: String, select: false },
     first_name: { type: String, required: true },
     last_name: { type: String, required: true },

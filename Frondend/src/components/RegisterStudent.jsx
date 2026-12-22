@@ -235,10 +235,14 @@ const RegisterStudent = () => {
               <div>
                 <p className="font-bold">Student login credentials</p>
                 <p>Username: {credentials.student.username}</p>
-                <p>Password: {credentials.student.password}</p>
+                <p>
+                  Temporary password:{" "}
+                  <span className="font-mono">{credentials.student.password}</span>
+                </p>
                 <p className="text-sm">
-                  Save these credentials and share them securely with the
-                  student.
+                  This password is shown only once. Save it and share it
+                  securely with the student, who must change it at first
+                  sign-in.
                 </p>
               </div>
             </div>

@@ -4,6 +4,7 @@ import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 import StudentUser from "../models/studentUser.js";
 import StudentUsernameCounter from "../models/studentUsernameCounter.js";
 import { provisionGuardianAccess } from "../services/guardianAccounts.js";
+import { generateTemporaryPassword } from "../utils/temporaryPassword.js";
 
 const STUDENT_ID_LIMITS = {
   Junior: 780,
@@ -151,7 +152,7 @@ const studentRegister = async (req, res) => {
 
     const sequenceDigits = sectionName === "Junior" ? 3 : 4;
     const username = `${academicYear}${String(sequence).padStart(sequenceDigits, "0")}`;
-    const password = `${username}${sectionCode}`;
+    const password = generateTemporaryPassword(8);
     const student = await StudentUser.create({
       ...studentData,
       section: sectionName,

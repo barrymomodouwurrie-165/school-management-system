@@ -4,6 +4,7 @@ import StudentEditForm from "./StudentEditForm";
 import {
   getAdminStudents,
   provisionStudentGuardianAccess,
+  resetStudentGuardianPassword,
 } from "../utils/adminApi";
 
 const StudentsContent = ({ initialSearch = "" }) => {
@@ -15,6 +16,8 @@ const StudentsContent = ({ initialSearch = "" }) => {
   const [successMessage, setSuccessMessage] = useState("");
   const [guardianAccess, setGuardianAccess] = useState(null);
   const [provisioningStudentId, setProvisioningStudentId] = useState("");
+  const [guardianReset, setGuardianReset] = useState(null);
+  const [resettingStudentId, setResettingStudentId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -79,9 +82,32 @@ const StudentsContent = ({ initialSearch = "" }) => {
     };
   });
 
+  const handleResetGuardianPassword = async (student) => {
+    const confirmed = window.confirm(
+      `Reset the guardian portal password for ${student.first_name} ${student.last_name}'s guardian? Their current password will stop working and they will be signed out.`,
+    );
+    if (!confirmed) return;
+
+    setResettingStudentId(student._id);
+    setGuardianAccess(null);
+    setGuardianReset(null);
+    setError("");
+    setSuccessMessage("");
+    try {
+      setGuardianReset(await resetStudentGuardianPassword(student._id));
+    } catch (requestError) {
+      setError(
+        requestError.message || "Unable to reset the guardian password.",
+      );
+    } finally {
+      setResettingStudentId("");
+    }
+  };
+
   const handleProvisionGuardian = async (student) => {
     setProvisioningStudentId(student._id);
     setGuardianAccess(null);
+    setGuardianReset(null);
     setError("");
     setSuccessMessage("");
     try {
@@ -184,6 +210,28 @@ const StudentsContent = ({ initialSearch = "" }) => {
           </div>
         </div>
       )}
+      {guardianReset && (
+        <div className="alert alert-warning mt-4">
+          <div>
+            <p className="font-bold">Guardian password reset</p>
+            <p>
+              Guardian: {guardianReset.fullName} (for{" "}
+              {guardianReset.studentName})
+            </p>
+            <p>Username: {guardianReset.username}</p>
+            <p>
+              Temporary password:{" "}
+              <span className="font-mono">
+                {guardianReset.temporaryPassword}
+              </span>
+            </p>
+            <p className="text-sm">
+              This password is shown only once. Share it securely with the
+              guardian, who must choose a new password at their next sign-in.
+            </p>
+          </div>
+        </div>
+      )}
       {isLoading ? (
         <p role="status" className="py-8 text-center">
           Loading student records...
@@ -214,6 +262,12 @@ const StudentsContent = ({ initialSearch = "" }) => {
                 )
               }
               isProvisioning={provisioningStudentId === data.id}
+              onResetGuardianPassword={() =>
+                handleResetGuardianPassword(
+                  students.find((student) => student._id === data.id),
+                )
+              }
+              isResettingGuardian={resettingStudentId === data.id}
             />
           ))}
         </div>

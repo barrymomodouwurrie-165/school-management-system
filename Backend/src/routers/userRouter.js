@@ -27,7 +27,10 @@ import {
 } from "../data/subjectCatalog.js";
 import staffRegister from "../controllers/staffRegister.js";
 import studentRegister from "../controllers/studentRegister.js";
-import { provisionGuardianAccess } from "../services/guardianAccounts.js";
+import {
+  provisionGuardianAccess,
+  resetGuardianPassword,
+} from "../services/guardianAccounts.js";
 import { getChangedFields, logActivity } from "../services/activityLog.js";
 import { ACTIVITY_ACTIONS } from "../models/activityLog.js";
 
@@ -1657,6 +1660,45 @@ userRouter.post("/students/:studentId/guardian-access", async (req, res) => {
     });
   }
 });
+
+userRouter.post(
+  "/students/:studentId/guardian-password-reset",
+  async (req, res) => {
+    if (!isAdminRequest(req, res)) return;
+    if (!mongoose.isValidObjectId(req.params.studentId)) {
+      return res.status(400).json({ message: "A valid student is required." });
+    }
+
+    try {
+      const reset = await resetGuardianPassword(req.params.studentId);
+      logActivity(req, ACTIVITY_ACTIONS.RESET_PASSWORD, {
+        targetType: "guardian",
+        targetId: reset.guardianId,
+        name: reset.fullName,
+        guardianUsername: reset.username,
+        studentId: req.params.studentId,
+        studentName: reset.studentName,
+      });
+      return res.status(200).json({
+        message: `Guardian password reset for ${reset.username}.`,
+        guardianReset: {
+          username: reset.username,
+          fullName: reset.fullName,
+          temporaryPassword: reset.temporaryPassword,
+          studentName: reset.studentName,
+        },
+      });
+    } catch (error) {
+      if (error.statusCode === 404) {
+        return res.status(404).json({ message: error.message });
+      }
+      console.error("Guardian password reset failed:", error.message);
+      return res
+        .status(500)
+        .json({ message: "Unable to reset the guardian password." });
+    }
+  },
+);
 
 userRouter.post("/login", async (req, res) => {
   const { role, password } = req.body;

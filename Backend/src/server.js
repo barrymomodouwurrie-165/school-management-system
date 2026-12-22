@@ -2,6 +2,9 @@ import connectDB from "./config/db.js";
 import app from "./app.js";
 import { syncActivityLogRetention } from "./models/activityLog.js";
 import { publishDueResultEntryAnnouncements } from "./services/resultEntryNotifications.js";
+import { installErrorMonitor } from "./services/errorMonitor.js";
+
+installErrorMonitor();
 
 const PORT = process.env.PORT || 5000;
 

@@ -19,6 +19,7 @@ import AdminCalendar from "../components/AdminCalendar";
 import AdminProfile from "../components/AdminProfile";
 import AsignStaffRole from "../components/AsignStaffRole";
 import AdminActivityLog from "../components/AdminActivityLog";
+import AdminSystemStatus from "../components/AdminSystemStatus";
 import { MdExitToApp } from "react-icons/md";
 import profile from "../assets/profile.webp";
 import { useEffect, useState } from "react";
@@ -92,6 +93,7 @@ const AdminDashboard = ({ theme, toggleTheme }) => {
     attendance: AdminAttendance,
     calendar: AdminCalendar,
     "activity-log": AdminActivityLog,
+    "system-status": AdminSystemStatus,
   };
   const NAV_PAGES = [
     { id: "admin", label: "Dashboard", logo: FaTachometerAlt },
@@ -106,6 +108,7 @@ const AdminDashboard = ({ theme, toggleTheme }) => {
         { id: "students", label: "Manage Students" },
         { id: "staff", label: "Manage Staff" },
         { id: "activity-log", label: "Activity Log" },
+        { id: "system-status", label: "System Status" },
       ],
     },
     // { id: "students", label: "Students", logo: FaUsers },

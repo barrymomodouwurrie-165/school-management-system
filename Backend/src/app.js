@@ -13,6 +13,7 @@ import academicsRouter from "./routers/academicsRouter.js";
 import guardianRouter from "./routers/guardianRouter.js";
 import calendarRouter from "./routers/calendarRouter.js";
 import activityLogRouter from "./routers/activityLogRouter.js";
+import systemStatusRouter from "./routers/systemStatusRouter.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,5 +102,6 @@ app.use("/api/academics", academicsRouter);
 app.use("/api/guardians", guardianRouter);
 app.use("/api/calendar", calendarRouter);
 app.use("/api/admin/activity-logs", activityLogRouter);
+app.use("/api/admin/system-status", systemStatusRouter);
 
 export default app;
