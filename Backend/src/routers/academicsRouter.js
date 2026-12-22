@@ -10,7 +10,10 @@ import StudentSuccessFollowUp from "../models/studentSuccessFollowUp.js";
 import AttendanceSession from "../models/attendanceSession.js";
 import { createStudyCoachReply, StudyCoachError } from "../services/studyCoach.js";
 import ResultEntryWindow from "../models/resultEntryWindow.js";
-import { publishResultEntryAnnouncement } from "../services/resultEntryNotifications.js";
+import {
+  describeGrades,
+  publishResultEntryAnnouncement,
+} from "../services/resultEntryNotifications.js";
 import Subject from "../models/subject.js";
 import { isSubjectAvailableForClass } from "../data/subjectCatalog.js";
 import { isAuthentic } from "../models/tokens.js";
@@ -155,14 +158,21 @@ const getCurrentAcademicYear = (date = new Date()) => {
 const isValidResultWindowSelection = (academicYear, evaluationPeriod) =>
   isAcademicYear(academicYear) && isEvaluationPeriod(evaluationPeriod);
 
+const SCHOOL_GRADES = [7, 8, 9, 10, 11, 12];
+
+// grades is [] when marks entry covers every grade.
 const serializeResultEntryWindow = (window) => {
   const isPastDeadline =
     window?.deadlineAt && new Date(window.deadlineAt).getTime() <= Date.now();
   return {
     isOpen: Boolean(window?.isOpen && !isPastDeadline),
     deadlineAt: window?.deadlineAt ?? null,
+    grades: [...(window?.grades ?? [])].sort((first, second) => first - second),
   };
 };
+
+const isGradeInEntryWindow = (entryAccess, grade) =>
+  entryAccess.grades.length === 0 || entryAccess.grades.includes(grade);
 
 const JUNIOR_CORE_SUBJECTS = [
   "English Language",
@@ -780,7 +790,7 @@ academicsRouter.get("/results/entry-window", async (req, res) => {
       academicYear,
       evaluationPeriod,
     })
-      .select("isOpen deadlineAt")
+      .select("isOpen deadlineAt grades")
       .lean();
     return res.status(200).json(serializeResultEntryWindow(window));
   } catch (error) {
@@ -805,6 +815,20 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
     });
   }
 
+  // Omitted or empty grades mean every grade.
+  const requestedGrades = req.body?.grades ?? [];
+  if (
+    !Array.isArray(requestedGrades) ||
+    requestedGrades.some((grade) => !SCHOOL_GRADES.includes(grade))
+  ) {
+    return res.status(400).json({
+      message: "Choose grades between Grade 7 and Grade 12.",
+    });
+  }
+  const grades = [...new Set(requestedGrades)].sort(
+    (first, second) => first - second,
+  );
+
   let parsedDeadline = null;
   if (deadlineAt !== undefined && deadlineAt !== null && deadlineAt !== "") {
     parsedDeadline = new Date(deadlineAt);
@@ -820,6 +844,7 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
 
   try {
     const update = { isOpen, updatedBy: claims.id };
+    if (isOpen) update.grades = grades;
     if (parsedDeadline || deadlineAt === null || deadlineAt === "") {
       update.deadlineAt = parsedDeadline;
     }
@@ -828,23 +853,29 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
       academicYear,
       evaluationPeriod,
     })
-      .select("isOpen deadlineAt")
+      .select("isOpen deadlineAt grades")
       .lean();
     const window = await ResultEntryWindow.findOneAndUpdate(
       { academicYear, evaluationPeriod },
       { $set: update },
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
     )
-      .select("isOpen deadlineAt")
+      .select("isOpen deadlineAt grades")
       .lean();
+    const windowGrades = serializeResultEntryWindow(window).grades;
     logActivity(req, ACTIVITY_ACTIONS.UPDATE_RESULT_ENTRY_WINDOW, {
       academicYear,
       term: evaluationPeriod,
       from: {
         isOpen: Boolean(previousWindow?.isOpen),
         deadlineAt: previousWindow?.deadlineAt ?? null,
+        grades: describeGrades(previousWindow?.grades),
       },
-      to: { isOpen: window.isOpen, deadlineAt: window.deadlineAt ?? null },
+      to: {
+        isOpen: window.isOpen,
+        deadlineAt: window.deadlineAt ?? null,
+        grades: describeGrades(windowGrades),
+      },
     });
     try {
       await publishResultEntryAnnouncement({
@@ -852,6 +883,7 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
         evaluationPeriod,
         action: isOpen ? "opened" : "closed",
         deadlineAt: window.deadlineAt,
+        grades: windowGrades,
       });
     } catch (announcementError) {
       console.error(
@@ -866,7 +898,7 @@ academicsRouter.put("/results/entry-window", async (req, res) => {
 
     return res.status(200).json({
       message: isOpen
-        ? "Marks entry opened for the selected term."
+        ? `Marks entry opened for ${describeGrades(windowGrades)} for the selected term.`
         : "Marks entry closed for the selected term.",
       window: serializeResultEntryWindow(window),
     });
@@ -1130,6 +1162,7 @@ academicsRouter.get("/teacher/classes", async (req, res) => {
       classrooms.map((classroom) => ({
         _id: classroom._id,
         name: classroom.name,
+        grade: classroom.grade,
         section: classroom.section,
         program: classroom.program,
         stream_number: classroom.stream_number,
@@ -1491,7 +1524,7 @@ academicsRouter.post("/teacher/results", async (req, res) => {
       academicYear,
       evaluationPeriod,
     })
-      .select("isOpen deadlineAt")
+      .select("isOpen deadlineAt grades")
       .lean();
     const entryAccess = serializeResultEntryWindow(entryWindow);
     if (!entryAccess.isOpen) {
@@ -1507,6 +1540,11 @@ academicsRouter.post("/teacher/results", async (req, res) => {
       return res
         .status(403)
         .json({ message: "You are not assigned to teach this subject in this class." });
+    }
+    if (!isGradeInEntryWindow(entryAccess, context.classroom.grade)) {
+      return res.status(403).json({
+        message: `Marks entry is open only for ${describeGrades(entryAccess.grades)}, so marks for ${className} cannot be entered yet.`,
+      });
     }
 
     const students = await StudentUser.find({

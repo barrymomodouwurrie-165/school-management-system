@@ -15,6 +15,11 @@ const resultEntryWindowSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // The grades whose marks can be entered. Empty means every grade.
+    grades: {
+      type: [{ type: Number, min: 7, max: 12 }],
+      default: [],
+    },
     deadlineAt: {
       type: Date,
       default: null,

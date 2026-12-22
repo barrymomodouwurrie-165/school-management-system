@@ -7,6 +7,7 @@ import {
   saveTeacherResults,
 } from "../../utils/teacherApi";
 import ClassesResults from "./ClassesResults";
+import { describeGrades } from "../../utils/grades";
 
 const EMPTY_LIST = [];
 
@@ -92,7 +93,13 @@ const EnterResults = () => {
       ? JSON.stringify([className, subject, academicYear, evaluationPeriod])
       : "";
   const isLoadingResults = Boolean(resultsKey && loadedResultsKey !== resultsKey);
-  const isEntryOpen = Boolean(entryWindow?.isOpen && !entryWindowError);
+  const isTermEntryOpen = Boolean(entryWindow?.isOpen && !entryWindowError);
+  const entryGrades = entryWindow?.grades ?? EMPTY_LIST;
+  const isClassIncluded =
+    !selectedClass ||
+    entryGrades.length === 0 ||
+    entryGrades.includes(selectedClass.grade);
+  const isEntryOpen = isTermEntryOpen && isClassIncluded;
 
   useEffect(() => {
     if (!resultsKey) return;
@@ -317,6 +324,14 @@ const EnterResults = () => {
         <p role="status" className="mb-3 text-sm text-base-content/70">
           Checking marks-entry access...
         </p>
+      ) : isTermEntryOpen && !isClassIncluded ? (
+        <p
+          role="status"
+          className="mb-3 rounded-md bg-warning/10 p-3 text-sm text-warning"
+        >
+          Marks entry is open only for {describeGrades(entryGrades)}, so marks
+          for {className} cannot be entered yet.
+        </p>
       ) : !isEntryOpen ? (
         <p
           role="status"
@@ -332,6 +347,7 @@ const EnterResults = () => {
       ) : (
         <p className="mb-3 text-sm text-success">
           Marks entry is open
+          {entryGrades.length > 0 && ` for ${describeGrades(entryGrades)}`}
           {entryWindow.deadlineAt &&
             ` until ${new Intl.DateTimeFormat(undefined, {
               dateStyle: "medium",

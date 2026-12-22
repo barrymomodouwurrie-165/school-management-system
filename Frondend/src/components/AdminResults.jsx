@@ -7,6 +7,11 @@ import {
   publishAdminResults,
   updateAdminResultEntryWindow,
 } from "../utils/adminApi";
+import { describeGrades, SCHOOL_GRADES } from "../utils/grades";
+
+const sameGrades = (first = [], second = []) =>
+  first.length === second.length &&
+  [...first].sort().every((grade, index) => grade === [...second].sort()[index]);
 
 const toLocalDateTimeInput = (value) => {
   if (!value) return "";
@@ -40,6 +45,8 @@ const AdminResults = () => {
     error: "",
   });
   const [deadlineInput, setDeadlineInput] = useState("");
+  // [] means every grade.
+  const [selectedGrades, setSelectedGrades] = useState([]);
   const [isUpdatingEntryWindow, setIsUpdatingEntryWindow] = useState(false);
   const [entryMessage, setEntryMessage] = useState("");
 
@@ -83,6 +90,7 @@ const AdminResults = () => {
         if (!active) return;
         setEntryWindowResult({ key, window: result, error: "" });
         setDeadlineInput(toLocalDateTimeInput(result.deadlineAt));
+        setSelectedGrades(result.grades ?? []);
       })
       .catch((loadError) => {
         if (active) {
@@ -190,8 +198,21 @@ const AdminResults = () => {
     }
   };
 
-  const handleToggleEntry = async () => {
-    const isOpen = !entryWindow?.isOpen;
+  const toggleGrade = (grade) =>
+    setSelectedGrades((current) =>
+      current.includes(grade)
+        ? current.filter((item) => item !== grade)
+        : [...current, grade].sort((first, second) => first - second),
+    );
+
+  const hasPendingChanges =
+    Boolean(entryWindow?.isOpen) &&
+    (!sameGrades(selectedGrades, entryWindow.grades) ||
+      deadlineInput !== toLocalDateTimeInput(entryWindow.deadlineAt));
+
+  // keepOpen: save new grades or a new deadline while entry stays open.
+  const handleToggleEntry = async ({ keepOpen = false } = {}) => {
+    const isOpen = keepOpen || !entryWindow?.isOpen;
     if (isOpen && !deadlineInput) {
       setEntryWindowResult((current) => ({
         ...current,
@@ -214,6 +235,7 @@ const AdminResults = () => {
         evaluationPeriod: selection.evaluationPeriod,
         isOpen,
         deadlineAt: isOpen ? new Date(deadlineInput).toISOString() : null,
+        ...(isOpen ? { grades: selectedGrades } : {}),
       });
       setEntryWindowResult({
         key: entryWindowKey,
@@ -221,6 +243,7 @@ const AdminResults = () => {
         error: "",
       });
       setDeadlineInput(toLocalDateTimeInput(result.window.deadlineAt));
+      setSelectedGrades(result.window.grades ?? []);
       setEntryMessage(result.message);
     } catch (updateError) {
       setEntryWindowResult((current) => ({
@@ -257,8 +280,9 @@ const AdminResults = () => {
         <div>
           <h3 className="font-bold">Staff marks-entry access</h3>
           <p className="text-sm text-base-content/70">
-            Open entry for the selected academic year and term until the deadline.
-            You can close it early or reopen it with a new deadline.
+            Open entry for the selected academic year and term until the deadline,
+            for every grade or only the grades you choose. You can change the
+            grades or deadline while it is open, or close it early.
           </p>
         </div>
         {entryError && (
@@ -271,6 +295,46 @@ const AdminResults = () => {
             {entryMessage}
           </p>
         )}
+        <fieldset
+          className="space-y-2"
+          disabled={
+            isLoadingOptions ||
+            isLoadingEntryWindow ||
+            isUpdatingEntryWindow ||
+            !selection.academicYear ||
+            !selection.evaluationPeriod
+          }
+        >
+          <legend className="label-text mb-1">Grades</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={selectedGrades.length === 0}
+                onChange={() => setSelectedGrades([])}
+              />
+              All grades
+            </label>
+            {SCHOOL_GRADES.map((grade) => (
+              <label
+                key={grade}
+                className="flex cursor-pointer items-center gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={selectedGrades.includes(grade)}
+                  onChange={() => toggleGrade(grade)}
+                />
+                Grade {grade}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-base-content/60">
+            Teachers can enter marks only for classes in the chosen grades.
+          </p>
+        </fieldset>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <label className="form-control max-w-sm">
             <span className="label-text mb-1">Marks deadline</span>
@@ -289,33 +353,49 @@ const AdminResults = () => {
               }
             />
           </label>
-          <button
-            type="button"
-            className={`btn btn-sm ${entryWindow?.isOpen ? "btn-error" : "btn-primary"}`}
-            onClick={handleToggleEntry}
-            disabled={
-              isLoadingOptions ||
-              isLoadingEntryWindow ||
-              isUpdatingEntryWindow ||
-              !selection.academicYear ||
-              !selection.evaluationPeriod
-            }
-          >
-            {isLoadingEntryWindow
-              ? "Loading access..."
-              : isUpdatingEntryWindow
-                ? "Updating access..."
-                : entryWindow?.isOpen
-                  ? "Close marks entry"
-                  : "Open marks entry"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {entryWindow?.isOpen && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => handleToggleEntry({ keepOpen: true })}
+                disabled={
+                  !hasPendingChanges ||
+                  isLoadingEntryWindow ||
+                  isUpdatingEntryWindow
+                }
+              >
+                Save changes
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn btn-sm ${entryWindow?.isOpen ? "btn-error" : "btn-primary"}`}
+              onClick={() => handleToggleEntry()}
+              disabled={
+                isLoadingOptions ||
+                isLoadingEntryWindow ||
+                isUpdatingEntryWindow ||
+                !selection.academicYear ||
+                !selection.evaluationPeriod
+              }
+            >
+              {isLoadingEntryWindow
+                ? "Loading access..."
+                : isUpdatingEntryWindow
+                  ? "Updating access..."
+                  : entryWindow?.isOpen
+                    ? "Close marks entry"
+                    : `Open marks entry for ${describeGrades(selectedGrades)}`}
+            </button>
+          </div>
         </div>
         <p className="text-sm font-medium">
           Status:{" "}
           {isLoadingEntryWindow
             ? "Loading"
             : entryWindow?.isOpen
-              ? "Open"
+              ? `Open for ${describeGrades(entryWindow.grades)}`
               : entryWindow?.deadlineAt &&
                   new Date(entryWindow.deadlineAt) <= new Date()
                 ? "Deadline passed"
