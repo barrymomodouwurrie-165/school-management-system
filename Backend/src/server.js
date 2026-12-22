@@ -15,7 +15,17 @@ connectDB().then(() => {
   syncActivityLogRetention();
   setInterval(checkResultEntryDeadlines, 15_000);
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
+  });
+  server.on("error", (error) => {
+    if (error.code === "EADDRINUSE" || error.code === "EACCES") {
+      console.error(
+        `Port ${PORT} is unavailable (${error.code}). Set a different PORT in Backend/.env and update the proxy target in Frondend/vite.config.js.`,
+      );
+    } else {
+      console.error("Server failed to start:", error.message);
+    }
+    process.exit(1);
   });
 });
