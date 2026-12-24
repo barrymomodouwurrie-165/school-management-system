@@ -4,11 +4,13 @@ import ClassesContent from "./ClassesContent";
 import SubjectsContent from "./SubjectsContent";
 import ExamsContent from "./ExamsContent";
 import AdminResults from "./AdminResults";
+import AdminStudentResults from "./AdminStudentResults";
 import AdminTermDates from "./AdminTermDates";
 
 const AcademicsContent = ({ onViewClass, initialAcademicsTab }) => {
   const [addButton, setAddButton] = useState("");
   const [isActive, setIsActive] = useState(initialAcademicsTab || "classes");
+  const [resultsView, setResultsView] = useState("publish");
 
   const handleAddButton = () => {
     if (isActive === "classes") setAddButton("addClass");
@@ -42,7 +44,7 @@ const AcademicsContent = ({ onViewClass, initialAcademicsTab }) => {
                   ? "Subjects are managed in the curriculum catalog"
                   : isActive === "term-dates"
                     ? "Set each term's dates below"
-                    : "Results are published below"
+                    : "Publish or view results below"
           }
           className="btn btn-primary btn-sm flex justify-center rounded-md"
         >
@@ -127,7 +129,25 @@ const AcademicsContent = ({ onViewClass, initialAcademicsTab }) => {
       ) : isActive === "term-dates" ? (
         <AdminTermDates />
       ) : (
-        <AdminResults />
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            {[
+              ["publish", "Publish results"],
+              ["view", "View results"],
+            ].map(([view, label]) => (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={resultsView === view}
+                className={`btn btn-sm ${resultsView === view ? "btn-primary" : "btn-outline"}`}
+                onClick={() => setResultsView(view)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {resultsView === "view" ? <AdminStudentResults /> : <AdminResults />}
+        </div>
       )}
     </div>
   );

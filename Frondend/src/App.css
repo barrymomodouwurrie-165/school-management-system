@@ -76,7 +76,20 @@
   margin: 0;
 }
 
+/* Holds a copy of the reports being printed from the admin results page. */
+.result-print-root {
+  display: none;
+}
+
 @media print {
+  body:has(> .result-print-root) > #root {
+    display: none !important;
+  }
+
+  .result-print-root {
+    display: block;
+  }
+
   html,
   body,
   #root {
@@ -105,6 +118,15 @@
     color: #000 !important;
   }
 
+  /* Several reports: one after another, each starting on a new page. */
+  .result-print-root .print-result {
+    position: static !important;
+  }
+
+  .result-print-root .print-result + .print-result {
+    break-before: page;
+  }
+
   .result-print-actions {
     display: none !important;
   }
@@ -124,5 +146,11 @@
   .result-mark-table td {
     border: 1px solid #999 !important;
     color: #000 !important;
+    padding-block: 1.2mm !important;
+  }
+
+  /* Tighter spacing, so a full set of subjects fits on one page. */
+  .print-result .result-summary-row {
+    padding-block: 1mm !important;
   }
 }

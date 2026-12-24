@@ -67,7 +67,7 @@ const LandingAdminProfile = () => {
                 The Principal
               </p>
               <h3 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                {"Mr. " + profile.fullName || "Full name not provided"}
+                {profile.fullName || "Full name not provided"}
               </h3>
               {!profile.fullName && (
                 <p className="mt-2 text-sm text-base-content/70">

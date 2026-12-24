@@ -533,6 +533,21 @@ export const getAdminResultsForPublishing = async (filters) => {
   }
 };
 
+export const getAdminClassResults = async (filters) => {
+  try {
+    const response = await axios.get(
+      `${API_URL}/academics/results/admin/students`,
+      { ...getAdminConfig(), params: filters },
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error, "Unable to retrieve the students' results."),
+      { cause: error },
+    );
+  }
+};
+
 export const getAdminResultEntryWindow = async (filters) => {
   try {
     const response = await axios.get(`${API_URL}/academics/results/entry-window`, {
